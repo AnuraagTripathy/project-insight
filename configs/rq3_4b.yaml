@@ -1,0 +1,65 @@
+# RQ3 with the 4B retriever: LoRA-fine-tune Qwen3-Embedding-4B (condition B's frozen model) per
+# fold with the same InfoNCE setup as configs/rq3.yaml, re-encode the corpus with each fold's model
+# and keep the top 100 of that fold's test questions. Read by scripts/train_retrievers.py.
+# The 0.6B run (configs/rq3.yaml) gained over the frozen 0.6B but stayed below frozen 4B, so this
+# asks whether training widens coverage beyond the best frozen retriever (decision log, Nov 26).
+
+# Same as configs/B.yaml (a test checks it), so frozen B is the exact before-training baseline.
+dense:
+  model: Qwen/Qwen3-Embedding-4B
+  instruction: "Given a scientific research question, retrieve papers that could inspire or contribute to answering the question, including relevant background knowledge, methods, and ideas."
+  fields: [title, text]
+  field_sep: "\n"
+  max_length_query: 512
+  max_length_doc: 1024
+  batch_size: 32
+  dtype: bfloat16
+  attn_implementation: sdpa
+  top_k: 100
+
+# Differences from configs/rq3.yaml, all for a 4B model on a 24 GB card (decision log, Nov 26):
+# LoRA r 16 instead of full fine-tuning (full fine-tuning of 4B does not fit), so lr 1e-4 (the
+# LoRA rate the rerankers use) and frozen base weights in bfloat16 (PEFT keeps the adapter
+# weights in float32); gradient checkpointing and gradient caching in chunks of 16 texts (same
+# gradients as the full batch of 32); validation encoding in batches of 16 (the 0.6B run OOMd there
+# on 24 GB until it used 16).
+train_dtype: bfloat16
+
+train:
+  model: Qwen/Qwen3-Embedding-4B
+  instruction: "Given a scientific research question, retrieve papers that could inspire or contribute to answering the question, including relevant background knowledge, methods, and ideas."
+  max_length_query: 512
+  max_length_doc: 1024
+  tau: 0.05
+  hard_negatives: 3
+  mask_project_positives: true
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+  lr: 1.0e-4
+  weight_decay: 0.01
+  warmup_frac: 0.05
+  epochs: 3
+  batch_size: 32
+  max_grad_norm: 1.0
+  gradient_checkpointing: true
+  grad_cache_chunk: 16
+  autocast: bfloat16
+  eval_every: null  # once per epoch
+  patience: 2
+  val_pool_size: 20000
+  val_k: 100
+  eval_batch_size: 16
+  kinds: [core, subfield]
+  seed: 0
+
+folds: results/folds.csv
+data_config: configs/data.yaml
+tag: rq3_4b
+work_dir: outputs/rq3_4b
+# Disk: save each fold's LoRA adapter only (a merged 4B copy is 8 GB) and drop the corpus vectors
+# (about 2 GB per fold); --resume then retrains nothing but re-encodes an unfinished fold.
+keep_model: false
+keep_corpus_emb: false
+baselines: [results/metrics_B.csv, results/metrics_rq3.csv]

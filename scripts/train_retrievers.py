@@ -103,6 +103,11 @@ def main():
     if args.dtype is not None:  # one precision for everything, no autocast (CPU smoke runs)
         train_dtype = args.dtype
         tcfg = replace(tcfg, autocast=None)
+    # false: save only the LoRA adapter, not a merged copy of the model (a merged 4B model per fold
+    # does not fit the class account's disk quota); encoding then reloads base model + adapter.
+    keep_model = raw.get("keep_model", True)
+    if not keep_model and tcfg.lora_r is None:
+        raise SystemExit("keep_model: false needs LoRA (lora_r); full fine-tuning has no adapter to save")
     tag = args.tag or raw.get("tag", "rq3")
     work = data.ROOT / (args.work_dir or raw.get("work_dir", f"outputs/{tag}"))
     smoke = any(v is not None for v in [args.max_train_examples, args.max_val_queries, args.test_limit,
@@ -123,7 +128,7 @@ def main():
         if sp.fold not in run_folds:
             continue
         fdir = work / f"fold{sp.fold}"
-        model_dir, emb_path = fdir / "model", fdir / "corpus_emb.npy"
+        model_dir, adapter_dir, emb_path = fdir / "model", fdir / "adapter", fdir / "corpus_emb.npy"
         if args.resume and (fdir / "run.parquet").exists():
             print(f"fold {sp.fold}: finished, reusing {fdir}")
             continue
@@ -140,9 +145,10 @@ def main():
             T.smoke_corpus(ds.corpus, table, list(val_q) + test_q, args.corpus_limit)
         texts = [text_of[d] for d in corpus.id]
 
-        # 1-2. train (or reuse the saved model)
-        if args.resume and (model_dir / "config.json").exists():
-            print(f"fold {sp.fold}: reusing trained model {model_dir}")
+        # 1-2. train (or reuse the saved model, or with keep_model false the saved LoRA adapter)
+        saved = (model_dir / "config.json") if keep_model else (adapter_dir / "adapter_config.json")
+        if args.resume and saved.exists():
+            print(f"fold {sp.fold}: reusing trained {saved.parent}")
         else:
             enc = R.Encoder(replace(dcfg, model=tcfg.model, dtype=train_dtype))
             print(f"fold {sp.fold}: training {tcfg.model} on {enc.device}, weights {train_dtype}, "
@@ -150,7 +156,10 @@ def main():
             pool = T.val_pool(table, val_q, corpus.id.tolist(), tcfg.val_pool_size, tcfg.seed)
             res = T.train(enc, examples, table, question_of, text_of, tcfg, val_q=val_q, pool_ids=pool,
                           corpus_size=len(corpus))
-            T.save_encoder(enc, model_dir)
+            if keep_model:
+                T.save_encoder(enc, model_dir)
+            else:
+                enc.model.save_pretrained(adapter_dir)  # adapter weights only
             res["history"].assign(fold=sp.fold).to_csv(fdir / "history.csv", index=False)
             info = {k: res[k] for k in ["best_step", "best_val_recall", "val_k", "steps"]}
             info.update(n_examples=len(examples), n_val_questions=len(val_q), val_pool=len(pool),
@@ -162,7 +171,13 @@ def main():
 
         # 3. encode the corpus with the fold's model and search for its test questions
         t1 = time.time()
-        enc = R.Encoder(replace(dcfg, model=str(model_dir)))
+        if keep_model:
+            enc = R.Encoder(replace(dcfg, model=str(model_dir)))
+        else:  # base model in the encoding precision with the fold's adapter merged in
+            from peft import PeftModel
+
+            enc = R.Encoder(replace(dcfg, model=tcfg.model))
+            enc.model = PeftModel.from_pretrained(enc.model, str(adapter_dir)).merge_and_unload().eval()
         doc_emb = None
         if args.resume and emb_path.exists():
             doc_emb = np.load(emb_path)

@@ -365,3 +365,19 @@ def test_rq3_config_matches_condition_b_except_the_model():
     assert tr == T.RetrieverTrainConfig(autocast="bfloat16")  # the file spells out the logged defaults
     raw = yaml.safe_load(open("configs/rq3.yaml"))
     assert raw["folds"] == "results/folds.csv" and raw["data_config"] == "configs/data.yaml"
+
+
+def test_rq3_4b_config_is_condition_b_plus_lora_training():
+    import yaml
+
+    from insight.retrieve_dense import DenseConfig
+
+    assert DenseConfig.from_yaml("configs/rq3_4b.yaml") == DenseConfig.from_yaml("configs/B.yaml")
+    tr = T.RetrieverTrainConfig.from_yaml("configs/rq3_4b.yaml")
+    small = T.RetrieverTrainConfig.from_yaml("configs/rq3.yaml")
+    assert tr.model == "Qwen/Qwen3-Embedding-4B" and tr.lora_r == 16
+    # Only the logged 4B changes differ from the 0.6B run.
+    changed = {k for k in vars(tr) if getattr(tr, k) != getattr(small, k)}
+    assert changed == {"model", "lora_r", "lr", "gradient_checkpointing", "grad_cache_chunk", "eval_batch_size"}
+    raw = yaml.safe_load(open("configs/rq3_4b.yaml"))
+    assert raw["keep_model"] is False and raw["folds"] == "results/folds.csv"

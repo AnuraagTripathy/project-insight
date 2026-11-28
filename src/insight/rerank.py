@@ -110,16 +110,18 @@ class Reranker:
         self.prefix_ids = self.tokenizer.encode(PREFIX, add_special_tokens=False)
         self.suffix_ids = self.tokenizer.encode(SUFFIX, add_special_tokens=False)
 
-    def token_ids(self, query: str, doc: str) -> list[int]:
+    def token_ids(self, query: str, doc: str, suffix_ids: list[int] | None = None) -> list[int]:
         """Prompt token ids for one pair, as the card's process_inputs builds them.
 
         The middle part is truncated so the whole prompt fits in cfg.max_length (the card's
-        truncation, applied before the fixed prefix and suffix are added).
+        truncation, applied before the fixed prefix and suffix are added). `suffix_ids` replaces
+        the card's suffix (think_score uses it to leave the think block open).
         """
-        room = self.cfg.max_length - len(self.prefix_ids) - len(self.suffix_ids)
+        suffix_ids = self.suffix_ids if suffix_ids is None else suffix_ids
+        room = self.cfg.max_length - len(self.prefix_ids) - len(suffix_ids)
         mid = self.tokenizer(format_pair(query, doc, self.cfg.instruction), add_special_tokens=False,
                              truncation=True, max_length=room)["input_ids"]
-        return self.prefix_ids + mid + self.suffix_ids
+        return self.prefix_ids + mid + suffix_ids
 
     def collate(self, ids: list[list[int]]):
         """Left-pad a batch of token id lists into model inputs on the device."""
@@ -153,6 +155,83 @@ class Reranker:
                 idx = order[start:start + bs]
                 out[idx] = self.score_inputs(self.collate([ids[i] for i in idx])).cpu().numpy()
         return out
+
+
+# Reasoning first (Qwen3 thinking mode). The Qwen3-4B chat template with enable_thinking=True ends
+# the prompt at "<|im_start|>assistant\n" and the model writes "<think>...</think>" itself; with
+# enable_thinking=False it appends the empty block that SUFFIX already holds. So a thinking prompt
+# is C's prompt with SUFFIX cut back to THINK_SUFFIX, and nothing else changes.
+THINK_SUFFIX = "<|im_end|>\n<|im_start|>assistant\n"
+# Qwen3-4B model card, thinking mode: Temperature 0.6, TopP 0.95, TopK 20, MinP 0; "DO NOT use
+# greedy decoding".
+THINK_SAMPLING = {"do_sample": True, "temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0.0}
+
+
+def close_trace(gen: list[int], end_id: int, stop_ids: set[int], pad_id: int | None,
+                close_ids: list[int]) -> tuple[list[int], bool]:
+    """Cut one generated sequence to its reasoning block, ending in </think>.
+
+    Kept up to and including the first `end_id` (</think>). A sequence that stops on another
+    `stop_ids` token, or runs out of tokens, gets `close_ids` ("\\n</think>") appended instead.
+    Padding (`pad_id`, which generate() adds after a finished sequence) is dropped.
+    Returns (trace ids, closed by the model itself).
+    """
+    out = []
+    for t in gen:
+        if t == end_id:
+            return out + [t], True
+        if t in stop_ids or t == pad_id:
+            break
+        out.append(t)
+    return out + close_ids, False
+
+
+def think_score(rr: "Reranker", queries: list[str], docs: list[str], batch_size: int | None = None,
+                max_think_tokens: int = 2048, seed: int = 0, show_progress: bool = False,
+                log: list | None = None) -> np.ndarray:
+    """s = z_yes - z_no after the model reasons about the pair first.
+
+    1. Prompt: C's prompt with the think block left open (THINK_SUFFIX).
+    2. Sample a reasoning trace with the model card's settings until </think>, at most
+       max_think_tokens; close_trace closes a trace that hits the cap.
+    3. Append "\\n\\n" (what the chat template puts after </think>) and score the next token exactly
+       as C does, so the only difference from the same model's no-thinking score is the trace.
+    `log`, if given, receives one dict per pair in input order: think_tokens, closed, trace.
+    """
+    torch = rr.torch
+    tok = rr.tokenizer
+    end_id = tok.convert_tokens_to_ids("</think>")
+    stop_ids = {tok.convert_tokens_to_ids("<|im_end|>"), tok.eos_token_id}
+    close_ids = tok.encode("\n</think>", add_special_tokens=False)
+    after_ids = tok.encode("\n\n", add_special_tokens=False)
+    suffix = tok.encode(THINK_SUFFIX, add_special_tokens=False)
+    prompts = [rr.token_ids(q, d, suffix) for q, d in zip(queries, docs)]
+    bs = batch_size or rr.cfg.batch_size
+    order = np.argsort([len(x) for x in prompts], kind="stable")[::-1]
+    out = np.empty(len(prompts), dtype=np.float64)
+    info = [None] * len(prompts)
+    torch.manual_seed(seed)
+    it = range(0, len(prompts), bs)
+    if show_progress:
+        from tqdm.auto import tqdm
+        it = tqdm(it, desc="think", unit="batch")
+    with torch.inference_mode():
+        for start in it:
+            idx = order[start:start + bs]
+            batch = rr.collate([prompts[i] for i in idx])
+            gen = rr.model.generate(**batch, max_new_tokens=max_think_tokens, eos_token_id=[end_id, *stop_ids],
+                                    pad_token_id=tok.pad_token_id, **THINK_SAMPLING)
+            gen = gen[:, batch["input_ids"].shape[1]:].tolist()
+            finals = []
+            for i, g in zip(idx, gen):
+                trace, closed = close_trace(g, end_id, stop_ids, tok.pad_token_id, close_ids)
+                finals.append(prompts[i] + trace + after_ids)
+                info[i] = {"think_tokens": len(trace), "closed": closed,
+                           "trace": tok.decode(trace, skip_special_tokens=False)}
+            out[idx] = rr.score_inputs(rr.collate(finals)).cpu().numpy()
+    if log is not None:
+        log.extend(info)
+    return out
 
 
 def rerank_run(shortlist: pd.DataFrame, question_of: dict, text_of: dict, score_fn,

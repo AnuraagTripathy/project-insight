@@ -127,3 +127,19 @@ def test_score_inputs_keeps_gradients_for_training(reranker):
     inputs = reranker.collate([reranker.token_ids(CARD_QUERY, CARD_DOCS[0])])
     s = reranker.score_inputs(inputs)
     assert s.requires_grad and s.shape == (1,) and math.isfinite(s.item())
+
+
+def test_close_trace_keeps_up_to_think_end_or_closes_it():
+    END, STOP, PAD, CLOSE = 9, 7, 0, [5, 9]
+    assert R.close_trace([1, 2, END, 3, PAD], END, {STOP}, PAD, CLOSE) == ([1, 2, END], True)
+    assert R.close_trace([1, 2, STOP, 3], END, {STOP}, PAD, CLOSE) == ([1, 2, 5, 9], False)
+    assert R.close_trace([1, 2, 3], END, {STOP}, PAD, CLOSE) == ([1, 2, 3, 5, 9], False)  # hit the cap
+    assert R.close_trace([1, PAD, PAD], END, {STOP}, PAD, CLOSE) == ([1, 5, 9], False)
+
+
+def test_thinking_prompt_is_cs_prompt_with_the_think_block_left_open(reranker):
+    tok = reranker.tokenizer
+    full = reranker.token_ids("q", "d")
+    open_ = reranker.token_ids("q", "d", tok.encode(R.THINK_SUFFIX, add_special_tokens=False))
+    assert R.SUFFIX.startswith(R.THINK_SUFFIX)
+    assert full[:len(open_)] == open_ and len(full) > len(open_)
