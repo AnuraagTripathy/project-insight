@@ -40,7 +40,9 @@ What the intervals say (details and every comparison in `notebooks/08_results_ta
 
 - **RQ1.** On average B's top 100 misses 40.3% of a core question's credited papers and 30.3% of a subfield
   question's (1 minus Recall@100), and it misses papers from another arXiv category more often than in-field ones
-  (`notebooks/04_rq1_coverage.ipynb`).
+  (`notebooks/04_rq1_coverage.ipynb`). By the authors' reason for crediting a paper, it misses papers that lend a
+  method most (core Recall@100 0.455) and finds papers whose limitation the project addresses most often (0.766)
+  (`notebooks/05_rq1_types.ipynb`).
 - **RQ2.** Training on author pairs teaches the distinction (pairwise accuracy +0.152 core, also on papers never seen
   in training) but ranks the shortlist worse than B, because it lowers how often credited papers outrank the unlabeled
   papers that fill the shortlist (`notebooks/06_rq2_results.ipynb`, section 4). An untrained 4B reranker helps, most when its
@@ -83,7 +85,7 @@ Steps marked GPU need one; everything else runs on a laptop. Splits are fixed in
 | Reasoning check (GPU) | `uv run python scripts/run_rerank.py --model Qwen/Qwen3-4B --depth 30 --no-pairs --tag Q4B_30`; with thinking, split over 4 GPUs: `... --think --shard k/4 --tag Q4B_think30` for k = 0..3, then `uv run python scripts/run_rerank.py --tag Q4B_think30 --combine 4` | `run_Q4B_*`, `metrics_Q4B_*` |
 | Tie rule for runs written before Nov 28 | `uv run python scripts/retie_runs.py` (no-op on new runs) | rewrites `run_*`, `metrics_*` |
 | Fused conditions | `uv run python scripts/fuse_runs.py` | `run_Fuse_*`, `metrics_Fuse_*`, `fusion_weights.csv` |
-| RQ1 inspiration types (API, needs `ANTHROPIC_API_KEY`) | `uv sync --group llm && uv run python scripts/label_inspiration_types.py` | `inspiration_types.csv` |
+| RQ1 inspiration types (LLM labels) | with an API key: `uv sync --group llm && uv run python scripts/label_inspiration_types.py`; without one (how the committed labels were made): `--export-batches 8`, label the batches with an external model, then `--import-replies` | `inspiration_types.csv` |
 | Analysis | execute the notebooks in order (below), e.g. `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/08_results_tables.ipynb` | `stats_*.csv`, figures |
 | Release adapters | `uv run python scripts/release_adapters.py` stages 20 repos in `outputs/release/`; add `--push --namespace <hf-user>` (needs `HF_TOKEN`; private unless `--public`) | Hugging Face Hub |
 
@@ -107,13 +109,13 @@ Every GPU script has a CPU smoke-test form in its docstring (tiny model slice, a
 - `01_explore_dataset`: schema, label counts, date and category quirks.
 - `02_bm25_baseline`, `03_dense_baseline`: conditions A and B against the paper (reproduction gate: within 0.03).
 - `04_rq1_coverage`: RQ1 rank bins and the cross-field gap, under B and under the pipeline.
+- `05_rq1_types`: RQ1 by inspiration type, label reliability, and the 50-row hand-check sample.
 - `06_rq2_results`: RQ2, conditions A to E, C4B, fusion, why trained rerankers lose, the reasoning check.
 - `07_rq3_results`: RQ3, both trained retrievers and the full pipeline.
 - `08_results_tables`: every condition and comparison with intervals; memorization, pre/post-release and date-filter checks.
 - `09_error_analysis`: what the pipeline finds, loses and misses, with rationales; a sample to judge.
 - `10_final_figures`: the three summary figures.
 
-`notebooks/05` (recall by inspiration type) waits for `results/inspiration_types.csv`.
 
 ## Data license
 

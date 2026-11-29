@@ -1,0 +1,13 @@
+type,measure,value,share first,share second
+all,exact set match,0.65,,
+all,mean Jaccard,0.7883333333333333,,
+all,first type agrees,0.81,,
+method,Cohen's kappa,0.772914946325351,0.37,0.44
+generalization,Cohen's kappa,0.7654417513682563,0.17,0.13
+limitation,Cohen's kappa,0.7648902821316613,0.14,0.16
+framework,Cohen's kappa,0.6388443017656503,0.12,0.17
+phenomenon,Cohen's kappa,0.8230088495575221,0.07,0.05
+reframing,Cohen's kappa,0.864314789687924,0.09,0.07
+motivation,Cohen's kappa,0.7402597402597403,0.03,0.05
+evidence,Cohen's kappa,0.8481012658227847,0.25,0.29
+other,Cohen's kappa,0.8059866962305988,0.26,0.21

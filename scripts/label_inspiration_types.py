@@ -60,6 +60,14 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--limit", type=int, default=None, help="label only the first N units")
     ap.add_argument("--out", default=str(data.ROOT / "results" / "inspiration_types.csv"))
+    ap.add_argument("--export-batches", type=int, default=None, metavar="K",
+                    help="no API: write the exact prompts in K batch files (plus a seeded 100-unit "
+                         "reliability batch) under outputs/rq1_types/batches/ for an external labeler")
+    ap.add_argument("--import-replies", action="store_true",
+                    help="no API: parse outputs/rq1_types/batches/replies_*.jsonl lines {unit_id, reply} "
+                         "with the strict parser, cache the valid ones and write the label file")
+    ap.add_argument("--labeler", default="claude-opus-5-5 via Claude Code subagents",
+                    help="recorded as the model of imported replies")
     args = ap.parse_args()
     cfg = T.TypeConfig.from_yaml(args.config)
 
@@ -84,10 +92,62 @@ def main():
               f"{(sample.kind == 'subfield').sum()} subfield) -> {path}; no API call made")
         return
 
+    bdir = OUT_DIR / "batches"  # gitignored: prompts and replies quote dataset text
+    if args.export_batches:
+        bdir.mkdir(parents=True, exist_ok=True)
+        (bdir / "system_prompt.txt").write_text(T.system_prompt(cfg), encoding="utf-8")
+        k = args.export_batches
+        parts = {f"batch_{i}": units.iloc[i::k] for i in range(k)}
+        parts["batch_rel"] = units.sample(n=100, random_state=cfg.seed)  # second, independent labeling
+        for name, part in parts.items():
+            with (bdir / f"{name}.jsonl").open("w", encoding="utf-8") as f:
+                for _, u in part.iterrows():
+                    f.write(json.dumps({"unit_id": u.unit_id, "prompt": T.user_prompt(u, cfg)}) + "\n")
+            print(f"{name}: {len(part)} units -> {bdir / (name + '.jsonl')}")
+        return
+
+    cache_path = OUT_DIR / "replies.jsonl"
+    if args.import_replies:
+        replies, bad = {}, []
+        for path in sorted(bdir.glob("replies_*.jsonl")):
+            if path.name.startswith("replies_rel"):
+                continue  # the reliability relabeling is read by notebook 05, not cached as labels
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                # a raw reply string, or its fields directly ({"types": [...], "reason": ...})
+                text = r["reply"] if "reply" in r else json.dumps({"types": r.get("types"), "reason": r.get("reason", "")})
+                try:
+                    replies[r["unit_id"]] = {"unit_id": r["unit_id"], **T.parse_reply(text, cfg),
+                                             "model": args.labeler}
+                except ValueError as e:
+                    bad.append((r["unit_id"], str(e)))
+        unknown = set(replies) - set(units.unit_id)
+        assert not unknown, f"replies for unknown units: {sorted(unknown)[:3]}"
+        missing = units[~units.unit_id.isin(replies)]
+        print(f"valid replies: {len(replies)}; invalid: {len(bad)}; units still missing: {len(missing)}")
+        for uid, err in bad[:20]:
+            print(f"  invalid {uid}: {err}")
+        with cache_path.open("w", encoding="utf-8") as f:
+            for u in units.unit_id:
+                if u in replies:
+                    f.write(json.dumps(replies[u]) + "\n")
+        if len(missing):
+            (bdir / "missing.jsonl").write_text("".join(
+                json.dumps({"unit_id": u.unit_id, "prompt": T.user_prompt(u, cfg)}) + "\n"
+                for _, u in missing.iterrows()), encoding="utf-8")
+            print(f"wrote the {len(missing)} missing prompts to {bdir / 'missing.jsonl'}; label file not written")
+            return
+        table = T.label_table(units, replies, cfg)
+        table.to_csv(args.out, index=False)
+        print(f"wrote {len(table)} labeled units -> {args.out}")
+        print(T.type_shares(table, cfg).round(3).to_string())
+        return
+
     import anthropic  # optional dependency group "llm"
 
     client = anthropic.Anthropic()
-    cache_path = OUT_DIR / "replies.jsonl"
     replies = {}
     if cache_path.exists():
         for line in cache_path.read_text().splitlines():
