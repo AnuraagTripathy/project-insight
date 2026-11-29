@@ -415,6 +415,24 @@ def test_fold_pairs_with_mining_reads_only_training_shortlist():
     assert set(val.query_id) == set(split.val) and len(val) == 1 + 2
     with pytest.raises(ValueError):
         T.fold_pairs(table, split, cfg, None)
+    # a per-fold shortlist (trained retriever) would leak test labels through training questions' rows
+    with pytest.raises(ValueError, match="per-fold"):
+        T.fold_pairs(table, split, cfg, sl.assign(fold=0))
+
+
+def test_step_weight_totals_make_relative_weights_independent_of_batching():
+    weights = np.array([1.0, 0.3, 0.3, 0.3, 1.0, 0.3], dtype=np.float32)
+    micro = [np.array([0, 1]), np.array([2, 3]), np.array([4, 5])]
+    tot = T.step_weight_totals(micro, weights, grad_accum=2)
+    assert tot == pytest.approx([1.9, 1.9, 1.3])  # steps: micro-batches {0, 1} and {2}
+    # Each pair's effective weight w_i / step total: inside a step, mined / author is exactly 0.3,
+    # also for micro-batch 1, which holds mined pairs only (the old per-micro-batch normalization
+    # gave those pairs the full weight of an author pair).
+    eff = {i: weights[i] / tot[m] for m, idx in enumerate(micro) for i in idx}
+    assert eff[2] / eff[0] == pytest.approx(0.3) and eff[5] / eff[4] == pytest.approx(0.3)
+    # Uniform weights reduce to dividing by the number of pairs in the step.
+    ones = np.ones(5, dtype=np.float32)
+    assert T.step_weight_totals([np.array([0, 1]), np.array([2, 3]), np.array([4])], ones, 2) == [4.0, 4.0, 1.0]
 
 
 def test_run_fold_with_mining_trains_and_reports_mined_count():

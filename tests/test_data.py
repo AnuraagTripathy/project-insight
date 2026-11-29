@@ -127,6 +127,7 @@ def test_strict_filter_loses_exactly_the_late_credited_pairs(ds):
     assert lost == 27
 
 
+@needs_data
 def test_mask_fn_matches_candidate_masks(ds, masks):
     fn = data.mask_fn(ds.corpus, ds.table, ds.config)
     for qid in list(ds.table.index[:5]) + list(ds.table.index[-5:]):

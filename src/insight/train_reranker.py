@@ -7,8 +7,9 @@ pairwise logistic (RankNet) loss
     L = -log sigmoid(s(q, p+) - s(q, p-)) = softplus(-(s(q, p+) - s(q, p-))).
 
 At margin 0 the loss is ln 2; it falls towards 0 as the margin grows and rises as it turns
-negative. A per-pair weight w scales each term (the weighted mean is sum(w L) / sum(w)), so
-condition E can give its mined, noisy negatives a lower weight.
+negative. A per-pair weight w scales each term (the weighted mean is sum(w L) / sum(w), taken over
+all pairs of an optimizer step, see step_weight_totals), so condition E can give its mined, noisy
+negatives a lower weight.
 
 Only LoRA adapters are trained: each targeted weight matrix W0 (d x k) is frozen and a low-rank
 correction B A (B is d x r, A is r x k, r << d) is learned, W = W0 + (alpha / r) B A. B starts at
@@ -87,6 +88,24 @@ def pairwise_loss(s_pos, s_neg, weight=None):
         return per_pair.mean()
     weight = weight.to(per_pair)
     return (weight * per_pair).sum() / weight.sum()
+
+
+def step_weight_totals(micro: list, weights: np.ndarray, grad_accum: int) -> list[float]:
+    """For each micro-batch, the total pair weight of the optimizer step it belongs to (a step is
+    `grad_accum` consecutive micro-batches; the last one may be shorter).
+
+    Dividing each micro-batch's weighted loss sum by this total makes every step the weighted
+    mean over all its pairs, so a pair's weight relative to another's is exactly the ratio of
+    their weights however the pairs fall into micro-batches. Before Nov 28 each micro-batch was
+    normalized by its own weight sum, which cancels the weight in a micro-batch of mined pairs
+    only (decision log, Nov 28).
+    """
+    out = []
+    for start in range(0, len(micro), grad_accum):
+        group = micro[start:start + grad_accum]
+        total = float(sum(weights[idx].sum() for idx in group))
+        out += [total] * len(group)
+    return out
 
 
 def build_pairs(table: pd.DataFrame, query_ids, max_per_query: int | None = None,
@@ -179,6 +198,11 @@ def fold_pairs(table: pd.DataFrame, split, cfg: TrainConfig = TrainConfig(),
     if cfg.mine_ranks is not None:
         if shortlist is None:
             raise ValueError("mine_ranks is set (condition E) but no shortlist was given to mine from")
+        if "fold" in shortlist:
+            # A per-fold shortlist (a trained retriever's): a training question's rows come from the
+            # retriever of the fold that held it out, which trained on this fold's test labels.
+            raise ValueError("cannot mine negatives from a per-fold shortlist (it would leak this "
+                             "fold's test labels); mine from a frozen retriever's shortlist")
         # Project positives are looked up among training rows only (a project is never split).
         mined = mined_negatives(table.loc[list(split.train)], shortlist, train_q, cfg)
         pairs = pd.concat([pairs, mined_pairs(sub, mined, cfg.mine_weight)], ignore_index=True)
@@ -303,14 +327,16 @@ def train(reranker, pairs: pd.DataFrame, val: pd.DataFrame | None, question_of: 
     for epoch in range(cfg.epochs):
         order = rng.permutation(len(pairs))
         micro = [order[i:i + cfg.batch_pairs] for i in range(0, len(order), cfg.batch_pairs)]
+        step_total = step_weight_totals(micro, weights, cfg.grad_accum)
         for m, idx in enumerate(micro):
             batch = reranker.collate([pos_ids[i] for i in idx] + [neg_ids[i] for i in idx])
             s = reranker.score_inputs(batch)
             n = len(idx)
             w = torch.as_tensor(weights[idx], device=s.device)
-            # Scale by the micro-batch's share of the step's pairs, so accumulation averages over the step.
+            # Weighted loss sum over the step's total weight: each step is the weighted mean over all
+            # its pairs (with weights all 1, the plain mean over the step's pairs).
             loss = pairwise_loss(s[:n], s[n:], w)
-            (loss * len(idx) / (cfg.batch_pairs * cfg.grad_accum)).backward()
+            (loss * w.sum() / step_total[m]).backward()
             running.append(loss.item())
             if (m + 1) % cfg.grad_accum and m + 1 != len(micro):
                 continue

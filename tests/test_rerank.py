@@ -44,16 +44,20 @@ def _fake_scores(queries, docs):
     return np.array([d.count("x") for d in docs], dtype=float)
 
 
-def test_rerank_run_resorts_with_id_tiebreak_and_keeps_first_rank():
+def test_rerank_run_resorts_ties_in_shortlist_order_and_keeps_first_rank():
+    # d (shortlist rank 3) and c (rank 4) tie; id order would put c first, the shortlist puts d first.
     sl = pd.DataFrame({"query_id": ["q1"] * 4 + ["q2"] * 2, "rank": [1, 2, 3, 4, 1, 2],
-                       "doc_id": ["a", "b", "c", "d", "a", "e"], "score": 0.0})
+                       "doc_id": ["a", "b", "d", "c", "a", "e"], "score": 0.0})
     text = {"a": "x", "b": "xxx", "c": "xx", "d": "xx", "e": "xxxx"}
     out = R.rerank_run(sl, {"q1": "Q1", "q2": "Q2"}, text, _fake_scores, depth=100, top_k=100)
     q1 = out[out.query_id == "q1"]
-    assert q1.doc_id.tolist() == ["b", "c", "d", "a"]  # c and d tie at 2: id order
+    assert q1.doc_id.tolist() == ["b", "d", "c", "a"]
     assert q1["rank"].tolist() == [1, 2, 3, 4] and q1.first_rank.tolist() == [2, 3, 4, 1]
     assert out[out.query_id == "q2"].doc_id.tolist() == ["e", "a"]
-    assert q1.doc_id.tolist() == metrics.rank(dict(zip(q1.doc_id, q1.score)))
+    # sort_run is what rerank_run uses, so re-sorting an old run file gives the same order
+    shuffled = out.sample(frac=1, random_state=0).assign(rank=0)
+    assert R.sort_run(shuffled)[["query_id", "doc_id", "rank"]].values.tolist() == \
+        out[["query_id", "doc_id", "rank"]].values.tolist()
 
 
 def test_rerank_run_depth_and_top_k():

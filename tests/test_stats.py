@@ -112,20 +112,39 @@ def test_compare_aligns_on_query_id():
 
 
 def test_seen_positive_flags_and_recall_by_flag():
-    table = pd.DataFrame({"positives": [["d1", "d2"], ["d1"], ["d3", "d4"]]}, index=["q1", "q2", "q3"])
+    table = pd.DataFrame({"positives": [["d1", "d2"], ["d1"], ["d3", "d4"]],
+                          "negatives": [["d3"], [], ["d2"]],
+                          "kind": ["core", "subfield", "core"]}, index=["q1", "q2", "q3"])
     folds = pd.DataFrame({"query_id": ["q1", "q2", "q3", "q1", "q2", "q3"],
                           "fold": [0, 0, 0, 1, 1, 1],
                           "role": ["train", "test", "test", "test", "val", "train"]})
     f = stats.seen_positive_flags(table, folds)
-    got = {(r.query_id, r.doc_id): r.seen for r in f.itertuples()}
-    # fold 0: seen = {d1, d2}; fold 1: seen = {d1} (val) | {d3, d4} (train)
-    assert got == {("q2", "d1"): True, ("q3", "d3"): False, ("q3", "d4"): False,
-                   ("q1", "d1"): True, ("q1", "d2"): False}
+    got = {(r.query_id, r.doc_id): (r.seen, r.seen_neg) for r in f.itertuples()}
+    # fold 0: seen positives {d1, d2}, seen negatives {d3}; fold 1: positives {d1} (val) | {d3, d4}
+    # (train), negatives {d2} (q3, train)
+    assert got == {("q2", "d1"): (True, False), ("q3", "d3"): (False, True), ("q3", "d4"): (False, False),
+                   ("q1", "d1"): (True, False), ("q1", "d2"): (False, True)}
     assert len(stats.seen_positive_flags(table, folds, seen_roles=("train",))) == 5
+    # core-only training: q2 (subfield, fold 1 val) no longer makes d1 seen in fold 1
+    core = stats.seen_positive_flags(table, folds, kinds=("core",))
+    assert not core.set_index(["query_id", "doc_id"]).seen.loc[("q1", "d1")]
     run = pd.DataFrame({"query_id": ["q1", "q1", "q3"], "rank": [1, 30, 2], "doc_id": ["d2", "d1", "d4"]})
     r = stats.recall_by_flag(f, run, "seen", k=20)
     assert r.loc["q1", True] == 0.0 and r.loc["q1", False] == 1.0
     assert r.loc["q3", False] == 0.5 and math.isnan(r.loc["q3", True])
+
+
+def test_holm_matches_hand_computation_and_skips_nan():
+    adj = stats.holm([0.01, 0.04, 0.03, np.nan, 0.5])
+    # sorted 0.01, 0.03, 0.04, 0.5 with m = 4: 0.04, max(0.04, 0.09), max(0.09, 0.08), max(0.09, 0.5)
+    assert np.allclose(adj[[0, 2, 1, 4]], [0.04, 0.09, 0.09, 0.5]) and np.isnan(adj[3])
+
+
+def test_p_value_is_never_exactly_zero():
+    a = np.zeros(40)
+    b = np.ones(40)
+    r = stats.paired_bootstrap(a, b, np.arange(40), n_boot=999)
+    assert r["p"] == pytest.approx(2 / 1000)
 
 
 def test_config_defaults_and_yaml(tmp_path):

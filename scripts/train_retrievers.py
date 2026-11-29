@@ -174,6 +174,10 @@ def main():
         if keep_model:
             enc = R.Encoder(replace(dcfg, model=str(model_dir)))
         else:  # base model in the encoding precision with the fold's adapter merged in
+            # ponytail: merging adds the LoRA update to bf16 weights, which rounds it; training and
+            # early stopping used the unmerged adapter, so the encoder differs slightly from the one
+            # selected (decision log, Nov 28). This is how shortlist_rq3_4b was made; encoding with the
+            # unmerged PeftModel would match training exactly at some speed cost.
             from peft import PeftModel
 
             enc = R.Encoder(replace(dcfg, model=tcfg.model))

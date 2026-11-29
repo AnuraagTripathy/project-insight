@@ -144,6 +144,8 @@ def main():
     run_df.to_parquet(out / f"run_{args.tag}.parquet", index=False)
     pairs.to_parquet(out / f"pairs_{args.tag}.parquet", index=False)
     per_q = R.per_question(run_df, pairs, table, qids)
+    if cfg.depth < 100:  # the run holds only the top `depth`: these would be recall@depth, mrr@depth
+        per_q[["recall@100", "mrr"]] = float("nan")
     per_q.to_csv(out / f"metrics_{args.tag}.csv")
     if args.think:
         tdir = data.Path(args.thoughts_dir)

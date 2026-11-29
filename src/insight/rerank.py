@@ -242,18 +242,30 @@ def rerank_run(shortlist: pd.DataFrame, question_of: dict, text_of: dict, score_
     question_of: {query id: question text}; text_of: {paper id: paper text}.
     score_fn(queries, docs, **score_kw) -> array of scores, e.g. Reranker.score.
     Returns a long table (query_id, rank, doc_id, score, first_rank), best first, where
-    first_rank is the paper's rank in the shortlist. Equal scores are ordered by paper id,
-    the same rule as insight.metrics.rank.
+    first_rank is the paper's rank in the shortlist. Equal scores keep the shortlist order
+    (sort_run).
     """
     sl = shortlist[shortlist["rank"] <= depth].sort_values(["query_id", "rank"])
     scores = score_fn([question_of[q] for q in sl.query_id], [text_of[d] for d in sl.doc_id], **score_kw)
     df = pd.DataFrame({"query_id": sl.query_id.to_numpy(), "doc_id": sl.doc_id.to_numpy(),
                        "score": np.asarray(scores, dtype=np.float64), "first_rank": sl["rank"].to_numpy()})
-    df["neg"] = -df.score
-    df = df.sort_values(["query_id", "neg", "doc_id"]).drop(columns="neg")
-    df["rank"] = df.groupby("query_id").cumcount() + 1
+    df = sort_run(df)
     df = df[df["rank"] <= top_k]
     return df[["query_id", "rank", "doc_id", "score", "first_rank"]].reset_index(drop=True)
+
+
+def sort_run(df: pd.DataFrame) -> pd.DataFrame:
+    """Order each question's papers by descending score and set `rank` (1 = best).
+
+    Equal scores keep the shortlist order (`first_rank`). Reranker scores come from bf16 logits,
+    so they move in steps of about 0.06 to 0.125 and a third of neighbouring scores tie; ordering
+    ties by paper id, as before Nov 28, put arXiv ids before OpenAlex (oa_) and Semantic Scholar
+    (s2_) ids, a bias unrelated to the paper (decision log, Nov 28).
+    """
+    df = df.assign(neg=-df.score).sort_values(["query_id", "neg", "first_rank"], kind="stable")
+    df = df.drop(columns="neg").reset_index(drop=True)
+    df["rank"] = df.groupby("query_id").cumcount() + 1
+    return df
 
 
 def labeled_pairs(table: pd.DataFrame, query_ids) -> pd.DataFrame:

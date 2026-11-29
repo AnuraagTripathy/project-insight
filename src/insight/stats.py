@@ -18,7 +18,9 @@ Conventions (tested in tests/test_stats.py):
 - A question where either system is NaN (for example pairwise accuracy with no rejected paper)
   is dropped from both sides before anything else, so the comparison stays paired.
 - Intervals are percentile intervals; the two-sided p value is
-  $2 \\min(P^*(\\Delta \\le 0), P^*(\\Delta \\ge 0))$ over bootstrap samples, capped at 1.
+  $2 (\\min(\\#\\{\\Delta^* \\le 0\\}, \\#\\{\\Delta^* \\ge 0\\}) + 1) / (B + 1)$ over the $B$ bootstrap
+  samples, capped at 1, so it is never reported as exactly 0 (its floor is $2 / (B + 1)$).
+- `holm` adjusts a family of p values for multiple comparisons (Holm 1979).
 """
 
 from collections.abc import Mapping, Sequence
@@ -107,7 +109,8 @@ def paired_bootstrap(a, b, groups, n_boot: int = 10_000, seed: int = 0, ci: floa
     a, b, groups = a[keep], b[keep], groups[keep]
     d = bootstrap_means(b - a, groups, n_boot, seed)
     lo, hi = _interval(d, ci)
-    p = min(1.0, 2 * min((d <= 0).mean(), (d >= 0).mean()))
+    # (k + 1) / (n + 1): a p value is never exactly 0 with n resamples, it is at most 1 / (n + 1).
+    p = min(1.0, 2 * (min((d <= 0).sum(), (d >= 0).sum()) + 1) / (len(d) + 1))
     return {"mean_a": float(a.mean()), "mean_b": float(b.mean()), "diff": float((b - a).mean()),
             "lo": lo, "hi": hi, "p": float(p),
             "n_questions": int(len(a)), "n_projects": int(len(set(groups)))}
@@ -137,7 +140,7 @@ def summarize(per_q: Mapping[str, pd.DataFrame], metrics: Sequence[str], project
     rows = []
     for name, df in per_q.items():
         for m in metrics:
-            if m not in df:
+            if m not in df or df[m].isna().all():  # e.g. recall@100 of a depth-30 run
                 continue
             for kind in kinds:
                 g = df[df.kind == kind]
@@ -146,23 +149,52 @@ def summarize(per_q: Mapping[str, pd.DataFrame], metrics: Sequence[str], project
     return pd.DataFrame(rows)
 
 
-def seen_positive_flags(table: pd.DataFrame, folds: pd.DataFrame,
-                        seen_roles=("train", "val")) -> pd.DataFrame:
-    """One row per held-out credited (question, paper) pair, flagged `seen` when the same paper
-    is credited for a question with a role in `seen_roles` in that question's test fold.
+def seen_label_sets(table: pd.DataFrame, folds: pd.DataFrame, seen_roles=("train", "val"),
+                    kinds=None) -> dict[int, tuple[set, set]]:
+    """{fold: (papers credited, papers rejected) for the questions with a role in `seen_roles` in
+    that fold}, i.e. what that fold's trained model saw as positives and as negatives. `kinds`
+    (e.g. ("core",) for the core-only ablation) keeps only questions of those kinds."""
+    out = {}
+    for f, g in folds.groupby("fold"):
+        qs = [q for q in g.query_id[g.role.isin(seen_roles)] if kinds is None or table.kind.loc[q] in kinds]
+        out[int(f)] = (set().union(*(set(table.positives.loc[q]) for q in qs)),
+                       set().union(*(set(table.negatives.loc[q]) for q in qs)))
+    return out
 
-    table: insight.data label table (index query_id, `positives`); folds: results/folds.csv.
-    Used for the memorization check: a trained model may rank a paper high because it was a
-    training positive, not because it learned what makes a paper inspiring.
+
+def seen_positive_flags(table: pd.DataFrame, folds: pd.DataFrame,
+                        seen_roles=("train", "val"), kinds=None) -> pd.DataFrame:
+    """One row per held-out credited (question, paper) pair, flagged `seen` when the same paper
+    is credited for a question with a role in `seen_roles` in that question's test fold, and
+    `seen_neg` when it is rejected for one (seen_label_sets; `kinds` as there).
+
+    table: insight.data label table (index query_id, `positives`, `negatives`); folds:
+    results/folds.csv. Used for the memorization check: a trained model may rank a paper high
+    because it was a training positive, not because it learned what makes a paper inspiring.
+    A paper can be both (credited for one training question, rejected for another).
     """
+    sets = seen_label_sets(table, folds, seen_roles, kinds)
     rows = []
     for f, g in folds.groupby("fold"):
-        seen_q = g.query_id[g.role.isin(seen_roles)]
-        seen = set().union(*(set(table.positives.loc[q]) for q in seen_q))
+        pos, neg = sets[int(f)]
         for q in g.query_id[g.role == "test"]:
             for d in table.positives.loc[q]:
-                rows.append({"query_id": q, "doc_id": d, "fold": int(f), "seen": d in seen})
+                rows.append({"query_id": q, "doc_id": d, "fold": int(f), "seen": d in pos, "seen_neg": d in neg})
     return pd.DataFrame(rows)
+
+
+def holm(p) -> np.ndarray:
+    """Holm step-down adjusted p values for a family of tests (NaN entries are left out)."""
+    p = np.asarray(p, dtype=float)
+    out = np.full_like(p, np.nan)
+    idx = np.flatnonzero(~np.isnan(p))
+    m = len(idx)
+    order = idx[np.argsort(p[idx], kind="stable")]
+    running = 0.0
+    for i, j in enumerate(order):
+        running = max(running, min(1.0, (m - i) * p[j]))
+        out[j] = running
+    return out
 
 
 def pair_hits(pairs: pd.DataFrame, run: pd.DataFrame, k: int = 20) -> pd.Series:
