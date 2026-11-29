@@ -1,0 +1,29 @@
+tag,fold,weight
+Fuse_B_C4B,0,0.65
+Fuse_B_C4B,1,0.65
+Fuse_B_C4B,2,0.65
+Fuse_B_C4B,3,0.65
+Fuse_B_C4B,4,0.65
+Fuse_B_C4B,w=0.5 core R@20,0.42351
+Fuse_B_C4B,w=0.5 subfield R@20,0.507887
+Fuse_B_E,0,0.45
+Fuse_B_E,1,0.45
+Fuse_B_E,2,0.4
+Fuse_B_E,3,0.45
+Fuse_B_E,4,0.45
+Fuse_B_E,w=0.5 core R@20,0.398656
+Fuse_B_E,w=0.5 subfield R@20,0.483359
+Fuse_rq3_4b_C4B,0,0.55
+Fuse_rq3_4b_C4B,1,0.55
+Fuse_rq3_4b_C4B,2,0.55
+Fuse_rq3_4b_C4B,3,0.55
+Fuse_rq3_4b_C4B,4,0.55
+Fuse_rq3_4b_C4B,w=0.5 core R@20,0.479587
+Fuse_rq3_4b_C4B,w=0.5 subfield R@20,0.551574
+Fuse_rq3_4b_E,0,0.25
+Fuse_rq3_4b_E,1,0.25
+Fuse_rq3_4b_E,2,0.25
+Fuse_rq3_4b_E,3,0.25
+Fuse_rq3_4b_E,4,0.25
+Fuse_rq3_4b_E,w=0.5 core R@20,0.42196
+Fuse_rq3_4b_E,w=0.5 subfield R@20,0.481127
