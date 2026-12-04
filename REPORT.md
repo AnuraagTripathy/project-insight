@@ -349,9 +349,11 @@ margin is close to the 0.03 limit, and stemming was turned off after the stemmed
   error-analysis sample. The author delegated both to Claude Opus 5.5 (a blind relabeling compared with the LLM's
   labels, and one judgment per pair with a confidence and a note); the files say who checked, and both stay open for
   the author's review.
+- **Adapters released privately.** The 20 LoRA adapters are on the Hugging Face Hub as private repositories (one per
+  condition and fold, with model cards, uploaded by `scripts/release_adapters.py`); they can be made public with the
+  script's `--public` flag.
 - **Not done:** the stretch goals (pretraining on RATIO, a TASTE transfer test, full fine-tuning of the 0.6B reranker,
-  LoRA on the 4B reranker), and publishing the LoRA adapters on the Hugging Face Hub (staged with model cards by
-  `scripts/release_adapters.py`, waiting on a Hub login).
+  LoRA on the 4B reranker).
 
 ---
 
@@ -382,8 +384,8 @@ data/, outputs/  gitignored: the dataset and large artifacts (vectors, adapters,
   inspiration-type labels and their reliability (`results/inspiration_types*.csv`), recall by type
   (`results/rq1_recall_by_type.csv`), the 50-unit label check (`results/handcheck_50.csv`) and the judged
   error-analysis sample (`results/error_analysis_sample.csv`).
-- **Trained models:** LoRA adapters for D, E, D_core and RQ3_4B per fold (in `outputs/`, with a staging and release
-  script for the Hugging Face Hub).
+- **Trained models:** LoRA adapters for D, E, D_core and RQ3_4B per fold, uploaded with model cards to private Hugging
+  Face Hub repositories by `scripts/release_adapters.py`.
 - **Analysis notebooks** 01 to 10 and the final figures (`results/figures/`).
 - **Documentation:** README with full reproduction steps, `ROADMAP.md` with the dated decision log, and this report.
 

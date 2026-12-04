@@ -55,8 +55,9 @@ Each item is one commit. Check it off (`[x]`, with the short commit description)
 - [x] Final report with the seven required sections (`REPORT.md`, Dec 3).
 - [x] The 50-row type check (`results/handcheck_50.csv`) and the 40-pair error-analysis judgments (`results/error_analysis_sample.csv`), delegated to Claude on Dec 3 (decision log, NEEDS REVIEW); results in notebooks 05 (section 5) and 09 (section 6).
 - [ ] Anuraag: the NEEDS REVIEW rows below.
-- [ ] Release the adapters (staged in `outputs/release/`; needs `hf auth login`, then `scripts/release_adapters.py --push --namespace <hf-user>`) and copy the RQ3 0.6B models of folds 2 to 4 off the class cluster before Jan 1.
-- [ ] Presentation slides.
+- [x] Release the adapters: all 20 pushed on Dec 3 as private Hugging Face repos (`scripts/release_adapters.py --push --namespace Anuraagt`; add `--public` to open them).
+- [x] Copy the RQ3 0.6B models of folds 2 to 4 off the class cluster (Dec 3; now in `outputs/rq3/fold*/model` on the laptop for all 5 folds, md5 of every file matches the cluster copy).
+- [x] Presentation slides (Dec 3, a claude.ai deck built from `REPORT.md`; not in this repo).
 
 ## H100 queue
 
