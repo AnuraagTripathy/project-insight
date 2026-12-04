@@ -39,6 +39,9 @@ train:
   weight_decay: 0.01
   warmup_frac: 0.05
   epochs: 3
+  # Memory-only settings differed by fold (decision log, Nov 25): folds 0 and 1 ran as written here on a
+  # 48 GB A40; folds 2 to 4 ran on 24 GB A5000s with --grad-cache-chunk 32 (same loss and gradients as
+  # the full batch) and --eval-batch-size 16 (same vectors).
   batch_size: 32
   max_grad_norm: 1.0
   gradient_checkpointing: false

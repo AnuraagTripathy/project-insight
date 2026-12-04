@@ -26,10 +26,12 @@ train:
   weight_decay: 0.0
   warmup_frac: 0.05
   epochs: 3
-  batch_pairs: 8
-  grad_accum: 4
+  # As run on 24 GB RTX A5000 GPUs for all 15 folds of D, E and D_core (decision log, Nov 25):
+  # 4 pairs x 8 accumulation steps = the planned 32 pairs per optimizer step, with checkpointing.
+  batch_pairs: 4
+  grad_accum: 8
   max_grad_norm: 1.0
-  gradient_checkpointing: false
+  gradient_checkpointing: true
   eval_every: null
   patience: 2
   eval_batch_size: 32

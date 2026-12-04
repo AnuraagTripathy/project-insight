@@ -1,6 +1,6 @@
 # Roadmap
 
-One commit every Monday, Wednesday and Friday. Everything, including RQ3, is done by **Fri Dec 4, 2026**.
+One commit every Monday, Wednesday and Friday. Everything, including RQ3, is done by **Fri Dec 4, 2026** (internal target; final deliverables are due Dec 10).
 Each item is one commit. Check it off (`[x]`, with the short commit description) in the same commit that does the work.
 
 ## Rules for the scheduled agent
@@ -50,7 +50,16 @@ Each item is one commit. Check it off (`[x]`, with the short commit description)
 - [x] **Wed Dec 2** (done early on Nov 28: notebook 09, credited pairs grouped by what the final pipeline did with them, confident mistakes, condition D's top 5, the paper's running example, `results/error_analysis_sample.csv` with an empty judgment column): `notebooks/09_error_analysis.ipynb`: misranked examples with rationales side by side, grouped for Anuraag to read and judge.
 - [x] **Fri Dec 4** (done early on Nov 28: notebook 10 and three figures in `results/figures/`, README with every reproduction command and the results table, `scripts/release_adapters.py` staging 20 adapter repos): final figures, README with full reproduction steps, adapter release script for the Hugging Face Hub, summary of results.
 
+### Wrap-up, Dec 3 to Dec 10
+- [x] **Thu Dec 3** (code cleanup against the grading rubric): a header and usage note in every file, docstrings on every function and settings class, unit tests for every script (`tests/test_scripts.py`, including the A and B reproduction gate on the committed metrics), shared test helpers in `tests/conftest.py`, an MIT `LICENSE`, configs that record the GPU settings the runs used, and stale wording fixed in notebooks 02, 04 and 05.
+- [ ] Final report with the seven required sections.
+- [ ] Anuraag: the 50-row type hand-check (`results/handcheck_50.csv`), the 40-pair error-analysis judgments (`results/error_analysis_sample.csv`), and the NEEDS REVIEW rows below.
+- [ ] Release the adapters (`scripts/release_adapters.py --push --namespace <hf-user>`) and copy the RQ3 0.6B models of folds 2 to 4 off the class cluster before Jan 1.
+- [ ] Presentation slides.
+
 ## H100 queue
+
+(The name is from the plan: the jobs ran on the UMIACS class cluster's A40, RTX A5000 and A4000 cards, not an H100; see the Nov 25 decision-log rows.)
 
 Commands for Anuraag to run on the H100. The agent appends; Anuraag removes an entry after committing its outputs to `results/`.
 
@@ -105,11 +114,14 @@ Commands for Anuraag to run on the H100. The agent appends; Anuraag removes an e
 | Nov 28 | A question's own source paper as a candidate | 26 of the 207 source papers are in the corpus, so for 119 questions the project's own paper passes the date filter (same day) and competes as an unlabeled candidate; it matches the question closely (B ranks it first for 29 questions, C4B for 50). Kept as is (the benchmark's corpus and the reproduction gate include it); notebook 08 section 5 removes it after the fact: every comparison moves by at most 0.0048 and no interval changes sign. Whether to exclude it by default is a protocol call. | NEEDS REVIEW |
 | Nov 28 | RQ3_4B's encoder vs the model early stopping selected | Training and validation used the LoRA adapter unmerged; corpus and question encoding merged it into the bf16 base weights (`keep_model: false`), which rounds the low-rank update. The evaluated encoder is a legitimate held-out model trained only on training folds, but it is not bit-identical to the selected one; the size of the difference was not measured (it needs the 4B model on a GPU). Also, gradient caching in RQ3_4B is exact only up to LoRA dropout (the two embedding passes draw different masks); the config comment is corrected. | NEEDS REVIEW |
 | Nov 29 | Who labels the 1,348 rationales with inspiration types (the plan and `configs/rq1_types.yaml` name Claude Opus 5.5 through the API; no API key was available) | Claude Opus 5.5 run as Claude Code subagents: `scripts/label_inspiration_types.py --export-batches 8` wrote the exact prompts the API run would send (same system prompt, same user prompts) into 8 batches; one subagent per batch labeled every unit; `--import-replies` passed every reply through the same strict parser (`insight.inspiration_types.parse_reply`; 0 invalid of 1,348) and wrote the label file. Differences from the API plan: no JSON-schema enforcement (the parser does the validation), no `effort` setting, and each subagent saw 15 units at a time rather than one per call, so labels within a batch are not independent. A seeded 100-unit sample was relabeled by a separate subagent without access to the first labels: exact set agreement 65%, mean Jaccard 0.79, first type 81%, per-type Cohen's kappa 0.64 to 0.86 (notebook 05). The subagents' raw replies stay in `outputs/rq1_types/` (gitignored, they quote dataset text). The labeling subagents reported inconsistent handling of terse subfield selection rules (method vs other) and one of them sometimes took the type from the research question when the rationale gave none. | NEEDS REVIEW |
+| Dec 3 | Stretch goals in the plan (pretraining on RATIO's auto-mined data, a TASTE transfer test, full fine-tuning of the 0.6B reranker or LoRA on the 4B reranker) | Not done. The remaining GPU time went to a second round chosen after the first results: the untrained 4B reranker (C4B), LoRA on the 4B retriever (RQ3_4B), score fusion and the reasoning check. Report this under changes to goals. | NEEDS REVIEW |
 | Nov 28 | Rescoring reproducibility on GPU | A saved adapter rescoring the same pairs on a different GPU model or with different batches gives slightly different bf16 scores: E's labeled pairs scored during training (RTX A5000) vs from the saved adapters (RTX A4000) differ on 78% of pairs, correlation 0.9995 (compare `results/pairs_E.parquet` with `pairs_E_rq3.parquet`), and E_rq3 and E_rq3_4b (same A4000 path) are identical to each other. Pairwise accuracy moves by at most 0.0006. The "reproduces exactly" checks of earlier notes hold for float32 on CPU only. | NEEDS REVIEW |
 
 ## Notes for Anuraag
 
 (The agent writes anything that needs your attention here.)
+
+Numbers quoted in notes dated before Nov 28 predate the tie fix (decision log, Nov 28) and can differ from the current result files by up to 0.0032; cite notebooks 06 and 08 for current values.
 
 - **Oct 26, data loader.** `insight.data.load()` returns corpus, queries and a unified per-question label table; `candidate_masks()` gives the allowed corpus rows per question. Tests confirm the strict filter (no exemption) would lose exactly 27 credited pairs and the default loses none. Measured with this code: the date filter is mild, it keeps between 188,351 and 190,896 of the 190,896 papers per question (median 190,454), because all 207 source papers are from 2025 (143) or 2026 (64). Two small date decisions are logged above as NEEDS REVIEW.
 - **Oct 28, metrics and folds.** `insight.metrics` gives Recall@K, nDCG@K, MRR and pairwise accuracy; on 3 random 30-question runs they match `ranx` to 1e-6. `insight.folds` builds 5 project-level folds; `scripts/make_folds.py` wrote `results/folds.csv` (one row per question and test fold, with role train / val / test), which every condition should read so all use the same splits. Measured with this code: each test fold has 41 or 42 projects (176 to 182 questions), training 132 or 133 projects, validation 33. Across folds, 8.9% to 11.2% of a test fold's credited (question, paper) pairs involve a paper also credited for a training question, and 7.9% to 11.3% involve a paper rejected for a training question. Three choices are logged above as NEEDS REVIEW; the one most worth a look is whether those shared papers are acceptable (I treated them as not leakage).
