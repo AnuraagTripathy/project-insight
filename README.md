@@ -11,6 +11,7 @@ the similar-looking papers they rejected) to ask three questions:
 
 Every number is held out: 5-fold cross-validation over projects, so no model is evaluated on a project it trained on.
 Intervals are 95% paired bootstraps over the 207 projects (`src/insight/stats.py`).
+The final report, with methods, discussion and changes to the plan, is [`REPORT.md`](REPORT.md).
 
 ## Results
 
@@ -78,7 +79,7 @@ Steps marked GPU need one; everything else runs on a laptop. Splits are fixed in
 | B06: frozen 0.6B control (GPU) | `uv run python scripts/encode_corpus.py --model Qwen/Qwen3-Embedding-0.6B --tag B06` | `shortlist_B06`, `metrics_B06` |
 | C (GPU) | `uv run python scripts/run_rerank.py` | `run_C`, `pairs_C`, `metrics_C` |
 | C4B (GPU) | `uv run python scripts/run_rerank.py --model Qwen/Qwen3-Reranker-4B --tag C4B` | `run_C4B`, `pairs_C4B`, `metrics_C4B` |
-| D, E, D_core (GPU, 5 folds each) | `uv run python scripts/train_rerankers.py --config configs/D.yaml` (and `E.yaml`, `D_core.yaml`); on 24 GB cards add `--batch-pairs 4 --grad-accum 8 --gradient-checkpointing` | `run_*`, `pairs_*`, `metrics_*`, `train_history_*`; adapters in `outputs/<tag>/fold*/adapter` |
+| D, E, D_core (GPU, 5 folds each) | `uv run python scripts/train_rerankers.py --config configs/D.yaml` (and `E.yaml`, `D_core.yaml`); the configs hold the 24 GB settings every fold used (4 pairs x 8 accumulation steps, gradient checkpointing) | `run_*`, `pairs_*`, `metrics_*`, `train_history_*`; adapters in `outputs/<tag>/fold*/adapter` |
 | RQ3 (GPU) | `uv run python scripts/train_retrievers.py --config configs/rq3.yaml --gradient-checkpointing` (24 GB cards: add `--grad-cache-chunk 32 --eval-batch-size 16`); `--folds k --resume` runs one fold | `shortlist_rq3*`, `metrics_rq3`, `train_history_rq3` |
 | RQ3_4B (GPU) | `uv run python scripts/train_retrievers.py --config configs/rq3_4b.yaml` (`--folds k --resume` per fold) | `shortlist_rq3_4b*`, `metrics_rq3_4b`, `train_history_rq3_4b` |
 | Rerankers on trained shortlists (GPU) | `uv run python scripts/run_rerank.py --shortlist results/shortlist_rq3.parquet --tag C_rq3 --no-pairs`; `uv run python scripts/train_rerankers.py --config configs/E_rq3.yaml` (score only, E's saved adapters); the same two with `--shortlist results/shortlist_rq3_4b.parquet` and tags `C4B_rq3_4b` (with `--model Qwen/Qwen3-Reranker-4B`) and `E_rq3_4b` (with `--work-dir outputs/E_rq3_4b`) | `run_*`, `metrics_*` |
@@ -103,6 +104,8 @@ Every GPU script has a CPU smoke-test form in its docstring (tiny model slice, a
 - `src/insight/fusion.py`: per-question z-score fusion with the weight chosen on the other folds.
 - `src/insight/stats.py`: paired bootstrap over projects, Holm correction, memorization flags.
 - `src/insight/diagnose.py`, `inspiration_types.py`: RQ1 rank bins, field split, inspiration-type labeling.
+- `scripts/`: one entry point per experiment (the table above); each file starts with what it writes and how to run it.
+- `configs/`: one YAML per condition, plus `data.yaml` (date filter), `folds.yaml` and `stats.yaml`.
 
 ## Notebooks
 
@@ -116,8 +119,14 @@ Every GPU script has a CPU smoke-test form in its docstring (tiny model slice, a
 - `09_error_analysis`: what the pipeline finds, loses and misses, with rationales; a sample to judge.
 - `10_final_figures`: the three summary figures.
 
+## Tests
+
+`uv run pytest` runs the unit tests: one file per module (`tests/test_<module>.py`), `tests/test_scripts.py` for the
+entry points (including the A and B reproduction gate on the committed metrics), and shared helpers in
+`tests/conftest.py`. They use toy data and fakes; tests that need `data/` or model weights skip themselves when those
+are missing, and GitHub Actions runs the rest on every push.
 
 ## Data license
 
 ScholarCatalyst is CC BY-NC 4.0: it is downloaded by the script and never committed, and the adapters trained on
-it are released under CC BY-NC 4.0. The repository has no code license file yet.
+it are released under CC BY-NC 4.0. The code is under the MIT license (`LICENSE`).
