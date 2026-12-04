@@ -1,3 +1,12 @@
+"""Tests for insight.metrics (src/insight/metrics.py): Recall@K, nDCG@K, MRR and pairwise accuracy.
+
+Hand-computed toy cases on one 5-paper ranking, including no credited paper in the top K, no
+credited papers at all (NaN), ties broken by id, pairwise ties counted as 0.5, and unretrieved
+questions scoring 0. Then agreement with ranx to 1e-6 on three random runs of 30 questions.
+The ranx tests are skipped when the optional `ranx` package is not installed.
+Run just this file: `uv run pytest tests/test_metrics.py -q`.
+"""
+
 import math
 
 import numpy as np
@@ -72,6 +81,7 @@ def test_evaluate_missing_query_scores_zero():
 # Agreement with ranx on random runs (scores without ties, so both sides rank identically).
 
 def _random_case(seed, n_q=30, n_docs=200, depth=100):
+    """A seeded random run (tie-free scores) and qrels in ranx's dict format."""
     rng = np.random.default_rng(seed)
     run, qrels = {}, {}
     for q in range(n_q):

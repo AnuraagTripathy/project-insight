@@ -1,23 +1,26 @@
+"""Tests for insight.rerank (src/insight/rerank.py): the yes/no-logit cross-encoder reranker.
+
+Toy checks: the prompt template matches the Qwen3-Reranker model card, configs/C.yaml loads,
+rerank_run re-sorts a shortlist with a fake scorer (ties keep shortlist order, depth and top_k
+respected), labeled pairs, and closing a truncated thinking trace. Real-model checks on CPU: the
+tokens equal the repo's chat template, scores match the card's reference values, the score is the
+log-odds of the card's probability, scoring is deterministic and batch-independent, gradients
+flow for training, and the thinking prompt is the plain prompt with its think block left open.
+All real-model tests are skipped when Qwen/Qwen3-Reranker-0.6B is not in the local Hugging Face
+cache. Run just this file: `uv run pytest tests/test_rerank.py -q`.
+"""
+
 import math
 
 import numpy as np
 import pandas as pd
 import pytest
+from conftest import model_cached
 
 from insight import data, metrics, rerank as R
 
 MODEL = "Qwen/Qwen3-Reranker-0.6B"
-
-
-def _cached(model_id: str) -> bool:
-    try:
-        from huggingface_hub import try_to_load_from_cache
-    except ImportError:
-        return False
-    return isinstance(try_to_load_from_cache(model_id, "model.safetensors"), str)
-
-
-needs_model = pytest.mark.skipif(not _cached(MODEL), reason=f"{MODEL} not in the local HF cache")
+needs_model = pytest.mark.skipif(not model_cached(MODEL), reason=f"{MODEL} not in the local HF cache")
 
 CARD_QUERY = "What is the capital of China?"
 CARD_DOCS = ["The capital of China is Beijing.",
@@ -40,6 +43,7 @@ def test_config_from_yaml():
 
 
 def _fake_scores(queries, docs):
+    """Stand-in scorer: a paper's score is the number of 'x' characters in its text."""
     # Score = number of 'x' in the doc; lets the test control the order exactly.
     return np.array([d.count("x") for d in docs], dtype=float)
 
@@ -77,6 +81,7 @@ def test_labeled_pairs():
 
 @pytest.fixture(scope="module")
 def reranker():
+    """The real 0.6B reranker on CPU in float32 with the model card's instruction, loaded once."""
     return R.Reranker(R.RerankConfig(model=MODEL, dtype="float32", instruction=R.CARD_INSTRUCTION), device="cpu")
 
 
@@ -141,6 +146,7 @@ def test_close_trace_keeps_up_to_think_end_or_closes_it():
     assert R.close_trace([1, PAD, PAD], END, {STOP}, PAD, CLOSE) == ([1, 5, 9], False)
 
 
+@needs_model
 def test_thinking_prompt_is_cs_prompt_with_the_think_block_left_open(reranker):
     tok = reranker.tokenizer
     full = reranker.token_ids("q", "d")

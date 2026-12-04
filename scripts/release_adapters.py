@@ -59,6 +59,7 @@ tokenizer = AutoTokenizer.from_pretrained("{base}", padding_side="left")
 
 
 def fold_metrics(tag: str, fold: int) -> pd.DataFrame:
+    """Mean held-out metrics of one fold, per question kind, from results/metrics_<tag>.csv."""
     m = pd.read_csv(data.ROOT / "results" / f"metrics_{tag}.csv", index_col=0)
     cols = [c for c in RANK_METRICS + ["pairwise_acc"] if c in m and m[c].notna().any()]
     g = m[m.fold == fold].groupby("kind")[cols].mean()
@@ -66,6 +67,7 @@ def fold_metrics(tag: str, fold: int) -> pd.DataFrame:
 
 
 def model_card(tag: str, fold: int, repo: str, summary: dict) -> str:
+    """The Hugging Face model card (README.md) for one fold's adapter: what it is, metrics, settings, usage."""
     base, kind, what = CONDITIONS[tag]
     met = fold_metrics(tag, fold)
     cols = [c for c in met.columns if c != "questions"]
@@ -109,6 +111,7 @@ The base model {base} is Apache 2.0.
 
 
 def stage(tag: str, fold: int, src: Path, out: Path, repo: str) -> Path:
+    """Copy one fold's adapter into out/<repo name> with its training summary and model card; return that folder."""
     dst = out / repo.split("/")[-1]
     if dst.exists():
         shutil.rmtree(dst)
@@ -120,6 +123,7 @@ def stage(tag: str, fold: int, src: Path, out: Path, repo: str) -> Path:
 
 
 def main():
+    """Stage every requested adapter that exists; with --push also create the Hub repos and upload."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--namespace", default="<namespace>", help="Hugging Face user or organization")
     ap.add_argument("--prefix", default="insight")

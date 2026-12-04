@@ -24,6 +24,7 @@ GATE_TOL = 0.03
 
 
 def summarize(per_q: pd.DataFrame, kinds: pd.Series) -> pd.DataFrame:
+    """Mean of each ranking metric per question kind (core, subfield), with the question count n."""
     cols = ["ndcg@20", "recall@5", "recall@20", "recall@100", "mrr"]
     out = per_q[cols].groupby(kinds.loc[per_q.index]).mean()
     out.insert(0, "n", per_q.groupby(kinds.loc[per_q.index]).size())
@@ -31,6 +32,7 @@ def summarize(per_q: pd.DataFrame, kinds: pd.Series) -> pd.DataFrame:
 
 
 def main():
+    """Index the corpus, search every question, write the run and metrics, check the gate."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(data.ROOT / "configs" / "A.yaml"))
     ap.add_argument("--out-dir", default=str(data.ROOT / "results"))
@@ -53,6 +55,7 @@ def main():
     pub = corpus.pub.to_numpy()
 
     def mask(qid):
+        """Boolean mask of the papers question `qid` may retrieve (date filter), or None if the filter is off."""
         if not dcfg.date_filter:
             return None
         row = table.loc[qid]

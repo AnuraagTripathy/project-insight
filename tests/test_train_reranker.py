@@ -1,3 +1,15 @@
+"""Tests for insight.train_reranker (src/insight/train_reranker.py): LoRA training (D and E).
+
+Loss: the pairwise loss is ln 2 at margin 0, falls with the margin, and applies pair weights.
+No leakage: training pairs come only from training questions, and fold outputs do not change when
+test labels are deleted, corrupted or swapped. Training on a tiny random Qwen3 (no download): one
+step changes only adapter weights, LoRA starts as the identity, 20 pairs overfit to pairwise
+accuracy 1.0, early stopping, gradient checkpointing. Also mined negatives for E, per-fold
+shortlist checks for RQ3, and the D / E / ablation configs. Skips: the real 0.6B test when
+Qwen/Qwen3-Reranker-0.6B is not in the local Hugging Face cache, the real-fold tests when the
+dataset is not in data/. Run just this file: `uv run pytest tests/test_train_reranker.py -q`.
+"""
+
 import math
 from dataclasses import replace
 
@@ -5,22 +17,12 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+from conftest import model_cached, needs_data
 
 from insight import data, folds, rerank as R, train_reranker as T
 
 MODEL = "Qwen/Qwen3-Reranker-0.6B"
-
-
-def _cached(model_id: str) -> bool:
-    try:
-        from huggingface_hub import try_to_load_from_cache
-    except ImportError:
-        return False
-    return isinstance(try_to_load_from_cache(model_id, "model.safetensors"), str)
-
-
-needs_model = pytest.mark.skipif(not _cached(MODEL), reason=f"{MODEL} not in the local HF cache")
-needs_data = pytest.mark.skipif(not (data.DATA_DIR / "corpus.parquet").exists(), reason="data/ not downloaded")
+needs_model = pytest.mark.skipif(not model_cached(MODEL), reason=f"{MODEL} not in the local HF cache")
 
 
 # ---------- loss ----------
@@ -51,6 +53,7 @@ def test_loss_weights():
 # ---------- pairs and leakage ----------
 
 def _toy_table():
+    """Five labeled questions; q2 has no rejected papers, q5 plays the test question."""
     return pd.DataFrame({
         "kind": ["core", "subfield", "core", "subfield", "core"],
         "positives": [["a", "b"], ["a"], ["c"], ["d", "e"], ["f"]],
@@ -116,6 +119,7 @@ class TinyReranker:
     """Same interface as insight.rerank.Reranker, with a tiny random Qwen3 and a character tokenizer."""
 
     def __init__(self, seed=0):
+        """Build a seeded 2-layer random Qwen3 language model in eval mode."""
         from transformers import Qwen3Config, Qwen3ForCausalLM
 
         torch.manual_seed(seed)
@@ -127,20 +131,24 @@ class TinyReranker:
         self.yes_id, self.no_id = 1, 2
 
     def token_ids(self, query, doc):
+        """Token ids for one (question, paper) pair: one id per character."""
         return [3 + (ord(c) % 256) for c in f"{query}|{doc}"]
 
     def collate(self, ids):
+        """Left-pad a list of id lists into input_ids and attention_mask tensors."""
         n = max(map(len, ids))
         inp = torch.tensor([[0] * (n - len(x)) + x for x in ids])
         mask = torch.tensor([[0] * (n - len(x)) + [1] * len(x) for x in ids])
         return {"input_ids": inp, "attention_mask": mask}
 
     def score_inputs(self, inputs):
+        """Score s = z_yes - z_no from the last position's logits, keeping gradients."""
         logits = self.model(**inputs, logits_to_keep=1).logits[:, -1, :]
         return (logits[:, self.yes_id] - logits[:, self.no_id]).float()
 
 
 def _toy_pairs(n=20):
+    """n questions, each with one credited and one rejected paper of random words: pairs, val, texts."""
     rng = np.random.default_rng(0)
     words = ["alpha", "beta", "gamma", "delta", "omega", "sigma", "kappa", "theta"]
     question_of = {f"q{i}": f"question {i}" for i in range(n)}
@@ -355,6 +363,7 @@ def test_condition_D_config_matches_C_except_training():
 # ---------- condition E: mined negatives ----------
 
 def _mine_toy():
+    """Three questions (two share project P) and shortlists for qa and qc to mine negatives from."""
     table = pd.DataFrame({
         "kind": ["core", "subfield", "core"],
         "paper_id": ["P", "P", "Q"],

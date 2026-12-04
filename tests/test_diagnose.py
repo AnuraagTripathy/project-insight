@@ -1,15 +1,21 @@
+"""Tests for insight.diagnose (src/insight/diagnose.py): the RQ1 diagnosis of where search fails.
+
+Hand-computed toy cases on a 3-question run: mapping categories to fields (arXiv code or
+archive level, name map, unknown policies), the retriever rank of every credited paper and its
+bin (1 to 20, 21 to 100, beyond 100), bin shares, in-field vs cross-field labels, and recall by
+group, which must equal insight.metrics on the same run. One full-data test checks the bins
+against the committed BM25 run (results/run_A.parquet); it is skipped when the dataset is not
+downloaded to data/. Run just this file: `uv run pytest tests/test_diagnose.py -q`.
+"""
+
 import math
 
 import numpy as np
 import pandas as pd
 import pytest
+from conftest import needs_data
 
 from insight import data, diagnose as D, metrics
-
-needs_data = pytest.mark.skipif(
-    not (data.DATA_DIR / "corpus.parquet").exists(),
-    reason="full dataset not downloaded (run scripts/download_data.py)",
-)
 
 TABLE = pd.DataFrame({
     "paper_id": ["p1", "p1", "p2"],

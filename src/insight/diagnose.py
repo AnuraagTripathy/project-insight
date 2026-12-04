@@ -1,8 +1,8 @@
 """RQ1 diagnosis: where does similarity search lose the credited papers?
 
 Everything here works on a run table (query_id, rank, doc_id, score), the format written by
-scripts/run_bm25.py and scripts/encode_corpus.py, so the same code serves condition A now and
-condition B once its shortlist exists.
+scripts/run_bm25.py and scripts/encode_corpus.py, so the same code diagnoses condition A,
+condition B (the run RQ1 reports, configs/rq1.yaml) or any other run.
 
 Three steps:
 
@@ -17,6 +17,12 @@ Three steps:
 Recall by group (`recall_by_group`) is per question: among the credited papers of one question
 that fall in a group, the share ranked in the top k; then averaged over questions that have at
 least one credited paper in that group.
+
+Usage (notebooks/04_rq1_coverage.ipynb):
+
+    pairs = credited_ranks(run, ds.table)
+    pairs = add_fields(pairs, ds.corpus, ds.queries, FieldConfig.from_yaml("configs/rq1.yaml"))
+    bin_shares(pairs); recall_by_group(pairs, "split")
 """
 
 import re
@@ -35,6 +41,19 @@ BIN_LABELS = ("1 to 20", "21 to 100", "beyond 100")
 
 @dataclass
 class FieldConfig:
+    """How a corpus category becomes a coarse field for the in-field vs cross-field split. Filled
+    from the `fields` section of configs/rq1.yaml (notebooks 04 and 09; decision log, Nov 4,
+    NEEDS REVIEW).
+
+    Fields:
+    - level: "primary" (the full arXiv primary category, cs.LG) or "archive" (the part before the
+      dot, cs).
+    - unknown_policy: what to do with a paper whose category maps to no field: "exclude" (split
+      "unknown", left out of in/cross) or "cross" (counted as cross-field).
+    - name_map: {non-arXiv field name: arXiv archive}, for example Semantic Scholar's "Computer
+      Science" to "cs"; used only at level "archive".
+    """
+
     # "primary": the full arXiv primary category (cs.LG), the granularity of the paper's
     # Tables 8 and 9. "archive": the part before the dot (cs, stat, math, ...).
     level: str = "primary"
@@ -47,6 +66,7 @@ class FieldConfig:
 
     @classmethod
     def from_yaml(cls, path):
+        """Read the `fields` section of a config (configs/rq1.yaml); a missing section gives the defaults."""
         raw = yaml.safe_load(Path(path).read_text()) or {}
         return cls(**raw.get("fields", {}))
 

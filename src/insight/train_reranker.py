@@ -28,6 +28,12 @@ is built without labels, so reading it for training questions leaks nothing.
 
 Leakage: `fold_pairs` reads only the train and validation questions of a split, never the test
 fold's labels; a test checks its output does not change when the test rows are removed.
+
+Usage (scripts/train_rerankers.py runs this for each of the five folds):
+
+    cfg = TrainConfig.from_yaml("configs/D.yaml")
+    out = run_fold(rerank.Reranker(rerank_cfg), table, split, question_of, text_of, cfg, shortlist)
+    out["run"], out["pairs"]   # the fold's held-out reranked shortlist and labeled-pair scores
 """
 
 import math
@@ -45,6 +51,36 @@ from insight import metrics
 
 @dataclass
 class TrainConfig:
+    """Reranker training settings, filled from the `train` section of configs/D.yaml, D_core.yaml,
+    E.yaml and E_rq3.yaml (scripts/train_rerankers.py; decision log, Nov 11).
+
+    Fields:
+    - lora_r, lora_alpha, lora_dropout: LoRA rank r, scale alpha (the update is (alpha / r) B A)
+      and dropout on the adapter input.
+    - target_modules: names of the weight matrices that get adapters (the attention projections).
+    - lr, weight_decay: AdamW learning rate and weight decay.
+    - warmup_frac: share of all optimizer steps spent in linear warmup; then linear decay to 0.
+    - epochs: maximum passes over the training pairs.
+    - batch_pairs: (credited, rejected) pairs per micro-batch (one forward pass scores 2 x this
+      many prompts).
+    - grad_accum: micro-batches per optimizer step, so a step sees batch_pairs x grad_accum pairs.
+    - max_grad_norm: gradient clipping threshold (L2 norm over the adapter weights).
+    - gradient_checkpointing: recompute activations in the backward pass to save memory.
+    - eval_every: optimizer steps between validation checks; None means once per epoch.
+    - patience: validation checks without improvement before training stops.
+    - eval_batch_size: prompts per forward pass when scoring validation and test pairs.
+    - max_pairs_per_query: cap on a question's (credited, rejected) pairs, a seeded subset;
+      None keeps every pair.
+    - kinds: question kinds used for training and validation, ["core", "subfield"] or ["core"]
+      (the ablation). Test questions of both kinds are always scored.
+    - seed: seed of every random step (adapter initialization, shuffling, pair subsets, mining).
+    - mine_ranks: [first, last] shortlist ranks (1-based, inclusive) to mine "no" papers from;
+      None turns mining off (condition D).
+    - mine_weight: loss weight of a mined pair; author pairs weigh 1.
+    - mine_per_query: mined papers kept per question (a seeded sample); None keeps all in range.
+    - mine_exclude_project_positives: never mine a paper credited for any question of the project.
+    """
+
     # LoRA, the roadmap's starting values: r 16, alpha 32, dropout 0.05 on the attention projections
     lora_r: int = 16
     lora_alpha: int = 32
@@ -75,6 +111,7 @@ class TrainConfig:
 
     @classmethod
     def from_yaml(cls, path):
+        """Read the `train` section of a condition config; a missing section gives the defaults."""
         raw = yaml.safe_load(Path(path).read_text()) or {}
         return cls(**raw.get("train", {}))
 
@@ -229,6 +266,8 @@ def adapter_state(model) -> dict:
 
 
 def load_adapter_state(model, state: dict):
+    """Copy weights saved by adapter_state back into the model in place, on each parameter's own
+    device and dtype (used to restore the best checkpoint after early stopping)."""
     params = dict(model.named_parameters())
     for n, v in state.items():
         params[n].data.copy_(v.to(params[n].device, params[n].dtype))
@@ -288,6 +327,7 @@ def train(reranker, pairs: pd.DataFrame, val: pd.DataFrame | None, question_of: 
     cache = {}
 
     def tok(q, d):
+        """Prompt token ids of (question id q, paper id d), tokenized once and then cached."""
         key = (q, d)
         if key not in cache:
             cache[key] = reranker.token_ids(question_of[q], text_of[d])
@@ -303,11 +343,14 @@ def train(reranker, pairs: pd.DataFrame, val: pd.DataFrame | None, question_of: 
     steps_per_epoch = math.ceil(len(pairs) / (cfg.batch_pairs * cfg.grad_accum))
     total = max(1, steps_per_epoch * cfg.epochs)
     warm = int(cfg.warmup_frac * total)
+    # Learning-rate factor: linear warmup over the first `warm` steps, then linear decay to 0 at `total`.
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: (s + 1) / max(1, warm) if s < warm else max(0.0, (total - s) / max(1, total - warm)))
     eval_every = cfg.eval_every or steps_per_epoch
 
     def evaluate():
+        """Mean validation pairwise accuracy with the current adapters (scored in eval mode, then
+        back to train mode)."""
         model.eval()
         acc = mean_pairwise_accuracy(val, score_ids(reranker, val_ids, cfg.eval_batch_size))
         model.train()
@@ -329,6 +372,8 @@ def train(reranker, pairs: pd.DataFrame, val: pd.DataFrame | None, question_of: 
         micro = [order[i:i + cfg.batch_pairs] for i in range(0, len(order), cfg.batch_pairs)]
         step_total = step_weight_totals(micro, weights, cfg.grad_accum)
         for m, idx in enumerate(micro):
+            # One forward pass: the first n rows are the credited papers, the last n their paired
+            # rejected papers, so s[:n] and s[n:] line up pair by pair.
             batch = reranker.collate([pos_ids[i] for i in idx] + [neg_ids[i] for i in idx])
             s = reranker.score_inputs(batch)
             n = len(idx)
@@ -338,6 +383,7 @@ def train(reranker, pairs: pd.DataFrame, val: pd.DataFrame | None, question_of: 
             loss = pairwise_loss(s[:n], s[n:], w)
             (loss * w.sum() / step_total[m]).backward()
             running.append(loss.item())
+            # Step only after every grad_accum micro-batches, or after the epoch's last (shorter) group.
             if (m + 1) % cfg.grad_accum and m + 1 != len(micro):
                 continue
             torch.nn.utils.clip_grad_norm_(trainable, cfg.max_grad_norm)
@@ -427,6 +473,7 @@ def score_test_fold(reranker, table: pd.DataFrame, test_q: list[str], question_o
     from insight import rerank as R
 
     def fn(qs, ds):
+        """Score (question text, paper text) pairs with the trained reranker (rerank_run's score_fn)."""
         return score_texts(reranker, qs, ds, batch_size)
 
     if shortlist is not None:

@@ -1,3 +1,14 @@
+"""Tests for insight.inspiration_types (src/insight/inspiration_types.py): RQ1 rationale labeling.
+
+Toy checks: the taxonomy matches the paper's Table 13 (verbatim definitions spot-checked), the
+rationale units (one per credited paper for core, one per question for subfield), the prompt,
+reply parsing and its rejection of bad replies, the output schema, the label table (no dataset
+text), shares, and the fixed dry-run sample. One test sends the real SDK call in
+scripts/label_inspiration_types.py to a local mock server; it is skipped when the optional
+`anthropic` package (group llm) is missing. The 1,348-unit count test is skipped when the dataset
+is not downloaded to data/. Run just this file: `uv run pytest tests/test_inspiration_types.py -q`.
+"""
+
 import importlib.util
 import json
 import threading
@@ -5,13 +16,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pandas as pd
 import pytest
+from conftest import needs_data
 
 from insight import data, inspiration_types as T
-
-needs_data = pytest.mark.skipif(
-    not (data.DATA_DIR / "corpus.parquet").exists(),
-    reason="full dataset not downloaded (run scripts/download_data.py)",
-)
 
 LABELS = pd.DataFrame({
     "query_id": ["q1", "q2"],
@@ -105,7 +112,10 @@ def test_call_model_request_and_reply_against_local_mock():
     seen = {}
 
     class H(BaseHTTPRequestHandler):
+        """Mock Messages API: records the request and returns one canned JSON reply."""
+
         def do_POST(self):
+            """Save the request path and body, then answer with a fixed assistant message."""
             seen["path"] = self.path
             seen["body"] = json.loads(self.rfile.read(int(self.headers["content-length"])))
             body = json.dumps({
@@ -121,7 +131,7 @@ def test_call_model_request_and_reply_against_local_mock():
             self.wfile.write(body)
 
         def log_message(self, *a):
-            pass
+            """Silence the server's per-request log lines."""
 
     srv = HTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

@@ -7,9 +7,23 @@ Per-question functions take a ranked list of paper ids (best first) and the set 
 Conventions (tested in tests/test_metrics.py):
 - A question with no credited papers gets NaN for every metric, so it drops out of a mean
   instead of counting as zero. ScholarCatalyst has none, but subsets after filtering might.
-- Ranked lists are taken as given. To turn scores into a ranking use `rank`, which breaks score
-  ties by paper id so the result is deterministic.
-- Pairwise accuracy counts a tie between a credited and a rejected paper as half correct.
+- Ranked lists are taken as given: `evaluate` never re-sorts (a run table becomes ranked lists
+  through retrieve_bm25.as_ranked_lists, which follows its `rank` column). So the order of
+  equal scores is fixed by the code that wrote the run, and it differs by kind of run:
+  * First-stage runs, BM25 (retrieve_bm25.BM25Index.search) and dense (retrieve_dense.
+    DenseIndex.search, also used by the trained RQ3 retrievers): equal scores are ordered by
+    paper id, ascending. The RQ3 validation pool (train_retriever.evaluate_pool) does the same.
+  * Reranked runs (rerank.rerank_run: C, D, E, the other rerankers, with or without thinking)
+    and fused runs (fusion.zscore_fuse): equal scores keep the shortlist order, so the paper
+    the retriever ranked higher comes first (rerank.sort_run on the run's `first_rank`
+    column). This holds since Nov 28: reranker scores come from bf16 logits and tie often, and
+    paper-id order favoured arXiv ids over OpenAlex and Semantic Scholar ids. Runs written
+    before then were re-sorted from their stored scores by scripts/retie_runs.py (decision
+    log, Nov 28).
+  * `rank` below (a {paper id: score} dict to a ranked list) orders equal scores by paper id,
+    the first-stage rule, so its result is deterministic.
+- Pairwise accuracy counts a tie between a credited and a rejected paper as half correct. It
+  compares scores, not ranks, so the tie rules above do not affect it.
 """
 
 import math

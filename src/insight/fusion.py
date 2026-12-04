@@ -8,6 +8,10 @@ standardized within the question first: over the question's shortlisted papers,
 w = 0 is the retriever's order, w = 1 the reranker's. w is a single number for all questions, and
 for each test fold it is chosen on the other four folds' held-out questions only (nested over the
 same project-level folds), so a fold's own labels never pick its weight (decision log, Nov 28).
+
+Usage (scripts/fuse_runs.py does this and writes the fused run and its metrics):
+
+    run, weights, per_w = nested_fuse(shortlist, reranked, table, fold_of)
 """
 
 import numpy as np
@@ -15,10 +19,13 @@ import pandas as pd
 
 from insight import rerank as R
 
+# Candidate weights w: 0, 0.05, ..., 1.
 GRID = tuple(np.round(np.linspace(0, 1, 21), 2))
 
 
 def _z(s: pd.Series) -> pd.Series:
+    """One question's scores standardized to mean 0 and population sd 1. Scores that are all equal
+    become 0, so that side adds nothing to the fused order instead of dividing by zero."""
     sd = s.std(ddof=0)
     return (s - s.mean()) / sd if sd > 0 else s * 0.0
 
@@ -60,6 +67,7 @@ def nested_fuse(first: pd.DataFrame, second: pd.DataFrame, table: pd.DataFrame, 
     runs = {w: zscore_fuse(first, second, w) for w in grid}
     per = {w: R.per_question(r, empty, table, qids) for w, r in runs.items()}
     weights = pick_weights(pd.DataFrame({w: p[metric] for w, p in per.items()}), fold_of)
+    # Each test fold's questions are taken from the run fused with that fold's chosen weight.
     run = pd.concat([runs[w][runs[w].query_id.map(fold_of) == k] for k, w in weights.items()],
                     ignore_index=True)
     return run.assign(fold=run.query_id.map(fold_of).astype(int)), weights, per

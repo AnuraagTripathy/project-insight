@@ -1,4 +1,12 @@
-"""Tests for insight.stats: the paired bootstrap over projects."""
+"""Tests for insight.stats (src/insight/stats.py): the paired bootstrap over projects and extra checks.
+
+Synthetic-data checks: the bootstrap recovers a known effect, covers zero when there is none, has
+close to 95% coverage over 200 null datasets, resamples whole projects (only whole-project means
+are reachable), and gives wider intervals than resampling questions. Hand-computed toy cases for
+NaN handling, summarize / compare tables, seen-positive flags for the memorization check, Holm
+correction, a p-value floor, and the config. Nothing is skipped: no data or model needed.
+Run just this file: `uv run pytest tests/test_stats.py -q`.
+"""
 
 import math
 

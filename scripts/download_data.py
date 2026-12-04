@@ -14,6 +14,7 @@ OUT = Path(__file__).resolve().parents[1] / "data"
 
 
 def main():
+    """Download each subset's single test split and write it to data/<subset>.parquet."""
     OUT.mkdir(exist_ok=True)
     for name in SUBSETS:
         ds = load_dataset(REPO, name, split="test")

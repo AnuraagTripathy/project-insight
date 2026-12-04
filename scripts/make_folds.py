@@ -9,6 +9,7 @@ from insight import data, folds
 
 
 def main():
+    """Write the fold table, then print fold sizes and the memorization-check overlap per fold."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(folds.ROOT / "configs" / "folds.yaml"))
     ap.add_argument("--out", default=str(folds.ROOT / "results" / "folds.csv"))

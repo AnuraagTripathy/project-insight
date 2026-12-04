@@ -1,3 +1,14 @@
+"""Tests for insight.folds (src/insight/folds.py): project-level 5-fold splits with inner validation.
+
+No-leakage checks on a toy set of 23 projects: every question has exactly one role per fold, no
+project is shared between train, validation and test, validation is about val_frac of the
+non-test projects, and every question is tested exactly once. Also: fold sizes are balanced,
+seeded and independent of input order, and configs/folds.yaml loads. Two real-data tests repeat
+the checks on the 207 projects and compare results/folds.csv with the code; they are skipped
+when data/queries.parquet is not downloaded (the second also when results/folds.csv is missing).
+Run just this file: `uv run pytest tests/test_folds.py -q`.
+"""
+
 import pandas as pd
 import pytest
 
@@ -10,6 +21,7 @@ needs_data = pytest.mark.skipif(
 
 
 def toy_queries(n_projects=23, per_project=4):
+    """A queries table with one core and (per_project - 1) subfield questions per project."""
     rows = []
     for p in range(n_projects):
         for j in range(per_project):
@@ -19,6 +31,7 @@ def toy_queries(n_projects=23, per_project=4):
 
 
 def check_splits(q, cfg):
+    """Assert the no-leakage properties of every fold's train / validation / test split."""
     project_of = dict(zip(q.id, q.paper_id))
     test_seen = []
     for f in range(cfg.n_folds):

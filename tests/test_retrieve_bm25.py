@@ -1,13 +1,19 @@
+"""Tests for insight.retrieve_bm25 (src/insight/retrieve_bm25.py): BM25 retrieval (condition A).
+
+Toy checks on a 5-paper corpus: title and abstract joined with missing fields handled, best match
+first with zero-score papers dropped, unknown terms score 0, ties broken by id, top_k and the
+date mask respected, the optional stemmer, the run table format, and configs/A.yaml. One
+full-data test is the reproduction gate: the committed run (results/run_A.parquet) must give core
+Recall@20 within 0.03 of the published 0.23. It is skipped when the dataset is not downloaded to
+data/ or the run file is missing. Run just this file: `uv run pytest tests/test_retrieve_bm25.py -q`.
+"""
+
 import numpy as np
 import pandas as pd
 import pytest
+from conftest import needs_data
 
 from insight import data, metrics, retrieve_bm25 as R
-
-needs_data = pytest.mark.skipif(
-    not (data.DATA_DIR / "corpus.parquet").exists(),
-    reason="full dataset not downloaded (run scripts/download_data.py)",
-)
 
 # Toy corpus: "d" and "e" have identical text, so they tie on every query.
 CORPUS = pd.DataFrame({

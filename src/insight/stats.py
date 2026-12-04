@@ -21,6 +21,15 @@ Conventions (tested in tests/test_stats.py):
   $2 (\\min(\\#\\{\\Delta^* \\le 0\\}, \\#\\{\\Delta^* \\ge 0\\}) + 1) / (B + 1)$ over the $B$ bootstrap
   samples, capped at 1, so it is never reported as exactly 0 (its floor is $2 / (B + 1)$).
 - `holm` adjusts a family of p values for multiple comparisons (Holm 1979).
+
+The module also builds the memorization check's flags (`seen_label_sets`, `seen_positive_flags`,
+`recall_by_flag`).
+
+Usage (notebook 08 calls this directly and through `compare`; `summarize` loops over
+`bootstrap_ci` the same way):
+
+    r = paired_bootstrap(per_q_C["recall@20"], per_q_D["recall@20"], project_of)
+    r["diff"], (r["lo"], r["hi"]), r["p"]   # D minus C, its 95% interval, two-sided p
 """
 
 from collections.abc import Mapping, Sequence
@@ -34,6 +43,18 @@ import yaml
 
 @dataclass
 class StatsConfig:
+    """Statistics settings, filled from configs/stats.yaml (notebooks 04 to 08).
+
+    Fields:
+    - n_boot: number of bootstrap samples.
+    - seed: seed of the project draws.
+    - ci: coverage of the percentile interval, between 0 and 1.
+    - release_date: ISO date of the Qwen3 Embedding release, for the pre vs post release check
+      (source papers published before this day vs on or after it).
+    - seen_roles: fold roles ("train", "val") whose credited papers count as "seen" by that fold's
+      trained model in the memorization check.
+    """
+
     n_boot: int = 10_000
     seed: int = 0
     ci: float = 0.95
@@ -44,6 +65,7 @@ class StatsConfig:
 
     @classmethod
     def from_yaml(cls, path):
+        """Read a flat YAML file (configs/stats.yaml); the seen_roles list becomes a tuple."""
         cfg = yaml.safe_load(Path(path).read_text()) or {}
         if "seen_roles" in cfg:
             cfg["seen_roles"] = tuple(cfg["seen_roles"])
@@ -57,6 +79,8 @@ def project_counts(n_projects: int, n_boot: int, seed: int = 0) -> np.ndarray:
 
 
 def _project_sums(values: np.ndarray, groups: Sequence) -> tuple[np.ndarray, np.ndarray]:
+    """Per project (in sorted project order): the sum S_j of its question values and its number
+    of questions n_j, the two vectors every bootstrap mean is built from."""
     codes, _ = pd.factorize(pd.Series(groups), sort=True)
     sums = np.bincount(codes, weights=values)
     ns = np.bincount(codes).astype(float)
@@ -73,10 +97,12 @@ def bootstrap_means(values, groups, n_boot: int = 10_000, seed: int = 0) -> np.n
         raise ValueError("drop NaN values before bootstrapping")
     sums, ns = _project_sums(values, groups)
     counts = project_counts(len(sums), n_boot, seed)
+    # Row b: sum_j c_bj S_j / sum_j c_bj n_j, the question mean of bootstrap sample b.
     return (counts @ sums) / (counts @ ns)
 
 
 def _interval(samples: np.ndarray, ci: float) -> tuple[float, float]:
+    """Percentile interval (lo, hi) holding the central `ci` share of the bootstrap samples."""
     a = (1 - ci) / 2
     lo, hi = np.quantile(samples, [a, 1 - a])
     return float(lo), float(hi)

@@ -11,6 +11,15 @@ The four parquet files written by scripts/download_data.py are turned into three
 Date filter: a question may only retrieve papers published no later than its source paper,
 except that papers labeled for that question (credited or rejected) are always kept when
 `exempt_labeled` is true (decision log, Oct 23).
+
+`doc_texts` turns corpus rows into the paper text the dense retriever and the rerankers read.
+
+Usage:
+
+    from insight import data
+    ds = data.load(data.DataConfig.from_yaml(data.ROOT / "configs" / "data.yaml"))
+    table = ds.table                                    # questions joined with their labels
+    mask_of = data.mask_fn(ds.corpus, table, ds.config)  # query id -> candidate mask
 """
 
 from dataclasses import dataclass
@@ -29,6 +38,20 @@ PLACEHOLDER_DATES = {"1899-12-30"}
 
 @dataclass
 class DataConfig:
+    """Data settings, filled from configs/data.yaml (each condition config names that file in its
+    `data_config` key, and the scripts read it from there).
+
+    Fields:
+    - data_dir: folder holding the four parquet files of scripts/download_data.py. A relative
+      path in the YAML is taken from the repo root.
+    - date_filter: apply the candidate date filter (True) or let every question retrieve the
+      whole corpus (False).
+    - date_filter_exempt_labeled: always keep a question's credited and rejected papers, even
+      when they are dated after its source paper (decision log, Oct 23). False gives the strict
+      filter.
+    - keep_undated: keep papers with no usable date as candidates (True) or drop them (False).
+    """
+
     data_dir: Path = DATA_DIR
     date_filter: bool = True
     date_filter_exempt_labeled: bool = True
@@ -37,6 +60,7 @@ class DataConfig:
 
     @classmethod
     def from_yaml(cls, path):
+        """Read a flat YAML file (configs/data.yaml); an empty file gives the defaults."""
         raw = yaml.safe_load(Path(path).read_text()) or {}
         if "data_dir" in raw:
             p = Path(raw["data_dir"])
@@ -56,12 +80,18 @@ def parse_dates(s: pd.Series) -> pd.Series:
 
 
 def load_corpus(data_dir=DATA_DIR) -> pd.DataFrame:
+    """The corpus table, one row per paper, plus its parsed publication date `pub` (NaT if unknown)."""
     corpus = pd.read_parquet(Path(data_dir) / "corpus.parquet")
     corpus["pub"] = parse_dates(corpus.published)
     return corpus
 
 
 def load_queries(data_dir=DATA_DIR) -> pd.DataFrame:
+    """The question table, one row per question, plus two columns.
+
+    src_pub: the parsed date of the question's source paper (the project's own paper).
+    kind: "core" or "subfield", the `type` column without its "_query" suffix.
+    """
     queries = pd.read_parquet(Path(data_dir) / "queries.parquet")
     queries["src_pub"] = parse_dates(queries.paper_published)
     queries["kind"] = queries.type.str.removesuffix("_query")
@@ -96,6 +126,10 @@ def load_labels(data_dir=DATA_DIR) -> pd.DataFrame:
 
 @dataclass
 class Dataset:
+    """The three tables of the module docstring (corpus, queries, labels) and the DataConfig they
+    were loaded with. No date filter is applied here: candidate_masks and mask_fn apply it per
+    question."""
+
     corpus: pd.DataFrame
     queries: pd.DataFrame
     labels: pd.DataFrame
@@ -109,6 +143,7 @@ class Dataset:
 
 
 def load(config: DataConfig | None = None) -> Dataset:
+    """Load corpus, queries and labels from config.data_dir (DataConfig() if None) into a Dataset."""
     config = config or DataConfig()
     return Dataset(
         corpus=load_corpus(config.data_dir),
@@ -116,6 +151,18 @@ def load(config: DataConfig | None = None) -> Dataset:
         labels=load_labels(config.data_dir),
         config=config,
     )
+
+
+def doc_texts(corpus: pd.DataFrame, fields=("title", "text"), sep="\n") -> list[str]:
+    """One string per paper: the chosen fields joined by `sep`, empty fields left out.
+
+    This is the paper text of the dense retrievers (condition B, RQ3) and the rerankers (C, D, E):
+    title and abstract joined by a newline (decision log, Nov 2). insight.rerank and
+    insight.retrieve_dense re-export it, so `rerank.doc_texts` and `retrieve_dense.doc_texts`
+    are this function. BM25 keeps its own version (insight.retrieve_bm25.doc_texts).
+    """
+    cols = corpus[list(fields)].fillna("").astype(str)
+    return [sep.join(v.strip() for v in row if v.strip()) for row in cols.itertuples(index=False)]
 
 
 def candidate_mask(pub, src_pub, labeled_idx=(), *, exempt_labeled=True, keep_undated=True) -> np.ndarray:
@@ -128,6 +175,7 @@ def candidate_mask(pub, src_pub, labeled_idx=(), *, exempt_labeled=True, keep_un
     """
     pub = pd.to_datetime(pd.Series(pub)).to_numpy()
     undated = np.isnat(pub)
+    # A NaT date compares False here; undated papers are then set from keep_undated.
     with np.errstate(invalid="ignore"):
         mask = pub <= np.datetime64(pd.Timestamp(src_pub).normalize())
     mask[undated] = keep_undated
@@ -164,6 +212,7 @@ def mask_fn(corpus: pd.DataFrame, table: pd.DataFrame, cfg: DataConfig):
     pub = corpus.pub.to_numpy()
 
     def fn(qid):
+        """candidate_mask of question `qid`, or None when the date filter is off."""
         if not cfg.date_filter:
             return None
         row = table.loc[qid]

@@ -28,11 +28,13 @@ OUT_DIR = data.ROOT / "outputs" / "rq1_types"
 
 
 def build_units():
+    """Load the dataset and return the 1,348 rationale units (one row each, see insight.inspiration_types)."""
     ds = data.load()
     return T.rationale_units(ds.labels, ds.queries, ds.corpus)
 
 
 def estimate(units, cfg):
+    """Rough prompt size: system prompt chars, each unit's user prompt chars, and total input tokens."""
     sys_chars = len(T.system_prompt(cfg))
     user_chars = [len(T.user_prompt(u, cfg)) for _, u in units.iterrows()]
     tok_in = (sys_chars * len(units) + sum(user_chars)) / cfg.chars_per_token
@@ -40,6 +42,7 @@ def estimate(units, cfg):
 
 
 def call_model(client, unit, cfg):
+    """Ask the model for one unit's types (JSON schema output); return the reply text and token usage."""
     resp = client.messages.create(
         model=cfg.model,
         max_tokens=cfg.max_tokens,
@@ -55,6 +58,7 @@ def call_model(client, unit, cfg):
 
 
 def main():
+    """Run the chosen mode: --dry-run, --export-batches, --import-replies, or label through the API."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(data.ROOT / "configs" / "rq1_types.yaml"))
     ap.add_argument("--dry-run", action="store_true")

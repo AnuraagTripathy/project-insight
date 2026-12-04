@@ -22,6 +22,7 @@ FUSED = {
 
 
 def main():
+    """Fuse every pair in FUSED with per-fold weights and write its run, metrics and the chosen weights."""
     res = data.ROOT / "results"
     table = data.load_labels().set_index("query_id")
     folds = pd.read_csv(res / "folds.csv")

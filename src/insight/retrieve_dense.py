@@ -16,6 +16,13 @@ papers per question, which a flat index cannot do natively, so each question ask
 ``k + (number of papers its mask removes)`` hits and then drops the masked ones. That is exact:
 at most that many papers can be removed, so at least k allowed papers remain among the hits.
 Equal scores are ordered by paper id, the same rule as insight.metrics.rank.
+
+Usage (scripts/encode_corpus.py does this for the whole corpus and writes the shortlist):
+
+    enc = Encoder(DenseConfig.from_yaml("configs/B.yaml"))
+    index = DenseIndex(enc.encode_docs(doc_texts(corpus)), corpus.id)
+    q_emb = enc.encode_queries(queries.question.tolist())
+    shortlist = run(index, queries.id, q_emb, data.mask_fn(corpus, table, data_cfg), k=100)
 """
 
 from dataclasses import dataclass, field
@@ -24,6 +31,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
+
+from insight.data import doc_texts  # noqa: F401  (re-exported: scripts call retrieve_dense.doc_texts)
 
 # ScholarCatalyst, arXiv:2610.02202, Appendix C: the instruction prepended to every query.
 PAPER_INSTRUCTION = (
@@ -34,6 +43,24 @@ PAPER_INSTRUCTION = (
 
 @dataclass
 class DenseConfig:
+    """Bi-encoder settings, filled from the `dense` section of configs/B.yaml (condition B,
+    scripts/encode_corpus.py) and of configs/rq3.yaml and rq3_4b.yaml (how each fold's trained
+    retriever encodes and searches, scripts/train_retrievers.py; a test checks they keep B's
+    instruction, paper text, token caps and depth).
+
+    Fields:
+    - model: Hugging Face id (or local path) of the Qwen3-Embedding checkpoint.
+    - instruction: task text put in front of every question by format_query (documents get none).
+    - fields, field_sep: corpus columns joined into the paper text and the separator between
+      them (insight.data.doc_texts).
+    - max_length_query, max_length_doc: token caps for a question and for a paper.
+    - batch_size: texts per forward pass when encoding.
+    - dtype: torch dtype name of the weights, "bfloat16" or "float32".
+    - attn_implementation: attention kernel passed to Transformers ("sdpa"), or None for the
+      library's default.
+    - top_k: papers kept per question (the shortlist depth).
+    """
+
     model: str = "Qwen/Qwen3-Embedding-4B"
     instruction: str = PAPER_INSTRUCTION
     fields: list[str] = field(default_factory=lambda: ["title", "text"])
@@ -48,6 +75,7 @@ class DenseConfig:
 
     @classmethod
     def from_yaml(cls, path):
+        """Read the `dense` section of a config; a missing section gives the defaults."""
         raw = yaml.safe_load(Path(path).read_text()) or {}
         return cls(**raw.get("dense", {}))
 
@@ -55,12 +83,6 @@ class DenseConfig:
 def format_query(question: str, instruction: str = PAPER_INSTRUCTION) -> str:
     """Query string exactly as the model card's get_detailed_instruct builds it."""
     return f"Instruct: {instruction}\nQuery:{question}"
-
-
-def doc_texts(corpus: pd.DataFrame, fields=("title", "text"), sep="\n") -> list[str]:
-    """One string per paper: the chosen fields joined by `sep`, empty fields left out."""
-    cols = corpus[list(fields)].fillna("").astype(str)
-    return [sep.join(v.strip() for v in row if v.strip()) for row in cols.itertuples(index=False)]
 
 
 def last_token_pool(last_hidden_states, attention_mask):
@@ -82,6 +104,8 @@ class Encoder:
     """Qwen3-Embedding wrapper: texts in, L2-normalized float32 vectors out."""
 
     def __init__(self, cfg: DenseConfig = DenseConfig(), device: str | None = None):
+        """Load cfg.model in cfg.dtype on `device` (None picks cuda when available), in eval mode,
+        with a tokenizer that pads on the left as the model card does."""
         import torch
         from transformers import AutoModel, AutoTokenizer
 
@@ -124,10 +148,13 @@ class Encoder:
         return out if out is not None else np.empty((0, 0), dtype=np.float32)
 
     def encode_queries(self, questions: list[str], **kw) -> np.ndarray:
+        """Embed questions in the card's query format (format_query with cfg.instruction), at most
+        cfg.max_length_query tokens each. `kw` goes to encode (batch_size, show_progress)."""
         texts = [format_query(q, self.cfg.instruction) for q in questions]
         return self.encode(texts, self.cfg.max_length_query, **kw)
 
     def encode_docs(self, texts: list[str], **kw) -> np.ndarray:
+        """Embed paper texts as they are (no instruction), at most cfg.max_length_doc tokens each."""
         return self.encode(texts, self.cfg.max_length_doc, **kw)
 
 
@@ -135,6 +162,8 @@ class DenseIndex:
     """Exact inner-product search over fixed document vectors with per-question masks."""
 
     def __init__(self, doc_emb: np.ndarray, ids):
+        """doc_emb: (number of papers, dimension) unit vectors; ids: the paper id of each row, in
+        the same order. Builds a FAISS IndexFlatIP (exact inner product, no training)."""
         import faiss
 
         self.ids = np.asarray(ids)
@@ -149,10 +178,13 @@ class DenseIndex:
         want = min(n, k + removed)
         scores, idx = self.index.search(np.ascontiguousarray(q_emb[None, :], dtype=np.float32), want)
         scores, idx = scores[0], idx[0]
+        # FAISS pads with index -1 when it has fewer hits than asked; those rows are dropped here,
+        # and the clip below only keeps the mask lookup in range.
         keep = idx >= 0
         if mask is not None:
             keep &= mask[np.clip(idx, 0, n - 1)]
         scores, idx = scores[keep].astype(np.float64), idx[keep]
+        # lexsort sorts by the last key first: score descending, then paper id ascending.
         order = np.lexsort((self.ids[idx], -scores))[:k]
         return list(zip(self.ids[idx[order]].tolist(), scores[order].tolist()))
 

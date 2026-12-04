@@ -1,26 +1,28 @@
+"""Tests for insight.train_retriever (src/insight/train_retriever.py): InfoNCE training, RQ3.
+
+Loss: InfoNCE matches hand computations on toy batches (with a false-negative mask), equals log n
+for equal scores and falls as the positive pulls ahead. No leakage: examples come only from
+training questions, sibling questions' credited papers are masked as false negatives, and the
+trained model and held-out run do not change when test labels change. Training on a tiny random
+Qwen3 (no download): overfits to recall 1, LoRA freezes the base, seeded, GradCache equals the
+full-batch loss and gradients. Also per-fold retrieval and the rq3 configs. Skips: the real 0.6B
+test when Qwen/Qwen3-Embedding-0.6B is not in the local Hugging Face cache, the real-fold test
+when the dataset is not in data/. Run just this file: `uv run pytest tests/test_train_retriever.py -q`.
+"""
+
 import math
 
 import numpy as np
 import pandas as pd
 import pytest
 import torch
+from conftest import model_cached, needs_data
 
 from insight import data, folds, train_retriever as T
 from insight.retrieve_dense import format_query
 
 MODEL = "Qwen/Qwen3-Embedding-0.6B"
-
-
-def _cached(model_id: str) -> bool:
-    try:
-        from huggingface_hub import try_to_load_from_cache
-    except ImportError:
-        return False
-    return isinstance(try_to_load_from_cache(model_id, "model.safetensors"), str)
-
-
-needs_model = pytest.mark.skipif(not _cached(MODEL), reason=f"{MODEL} not in the local HF cache")
-needs_data = pytest.mark.skipif(not (data.DATA_DIR / "corpus.parquet").exists(), reason="data/ not downloaded")
+needs_model = pytest.mark.skipif(not model_cached(MODEL), reason=f"{MODEL} not in the local HF cache")
 
 
 # ---------- loss ----------
@@ -60,6 +62,7 @@ def test_info_nce_equal_scores_is_log_n_and_falls_with_gap():
 # ---------- examples, batches, masks, leakage ----------
 
 def _toy_table():
+    """Five questions in three projects; some papers are credited for one question, rejected for another."""
     return pd.DataFrame({
         "paper_id": ["P1", "P1", "P2", "P3", "P3"],
         "kind": ["core", "subfield", "core", "core", "subfield"],
@@ -128,6 +131,7 @@ class TinyEncoder:
     """Same interface as insight.retrieve_dense.Encoder, with a tiny random Qwen3 and characters as tokens."""
 
     def __init__(self, seed=0):
+        """Build a seeded 2-layer random Qwen3 encoder in eval mode."""
         from transformers import Qwen3Config, Qwen3Model
 
         torch.manual_seed(seed)
@@ -138,6 +142,7 @@ class TinyEncoder:
         self.model = Qwen3Model(cfg).eval()
 
     def tokenize(self, texts, max_length):
+        """One id per character, truncated from the left to max_length, then left-padded."""
         ids = [[3 + (ord(c) % 256) for c in t][-max_length:] for t in texts]
         n = max(map(len, ids))
         return {"input_ids": torch.tensor([[0] * (n - len(x)) + x for x in ids]),
@@ -145,6 +150,7 @@ class TinyEncoder:
 
 
 def _toy_retrieval(n=6):
+    """n one-question projects, each with one credited and one rejected paper: table and texts."""
     words = ["alpha", "beta", "gamma", "delta", "omega", "sigma", "kappa", "theta"]
     rng = np.random.default_rng(0)
     table = pd.DataFrame({
@@ -251,8 +257,9 @@ def test_real_folds_examples_come_from_training_questions():
 
 
 def T_splits():
+    """The committed five folds from results/folds.csv (path relative to the repo root)."""
     from insight.train_reranker import splits_from_csv
-    return splits_from_csv("results/folds.csv")
+    return splits_from_csv(data.ROOT / "results/folds.csv")
 
 
 # ---------- real model (only if cached) ----------
@@ -273,6 +280,7 @@ def test_real_embedder_one_full_step_lowers_loss_on_its_batch():
     dt = [text_of[d] for d in docs]
 
     def loss():
+        """InfoNCE of the fixed toy batch under the current weights."""
         return T.info_nce(T.embed(enc, qt, 64), T.embed(enc, dt, 64), torch.as_tensor(target),
                           torch.as_tensor(mask), 0.05)
 
@@ -355,15 +363,16 @@ def test_rq3_config_matches_condition_b_except_the_model():
 
     from insight.retrieve_dense import DenseConfig
 
-    rq3, b = DenseConfig.from_yaml("configs/rq3.yaml"), DenseConfig.from_yaml("configs/B.yaml")
+    rq3 = DenseConfig.from_yaml(data.ROOT / "configs/rq3.yaml")
+    b = DenseConfig.from_yaml(data.ROOT / "configs/B.yaml")
     for f in ["instruction", "fields", "field_sep", "max_length_query", "max_length_doc", "top_k"]:
         assert getattr(rq3, f) == getattr(b, f), f
-    tr = T.RetrieverTrainConfig.from_yaml("configs/rq3.yaml")
+    tr = T.RetrieverTrainConfig.from_yaml(data.ROOT / "configs/rq3.yaml")
     assert tr.model == rq3.model == MODEL
     assert (tr.instruction, tr.max_length_query, tr.max_length_doc) == \
         (rq3.instruction, rq3.max_length_query, rq3.max_length_doc)
     assert tr == T.RetrieverTrainConfig(autocast="bfloat16")  # the file spells out the logged defaults
-    raw = yaml.safe_load(open("configs/rq3.yaml"))
+    raw = yaml.safe_load(open(data.ROOT / "configs/rq3.yaml"))
     assert raw["folds"] == "results/folds.csv" and raw["data_config"] == "configs/data.yaml"
 
 
@@ -372,12 +381,13 @@ def test_rq3_4b_config_is_condition_b_plus_lora_training():
 
     from insight.retrieve_dense import DenseConfig
 
-    assert DenseConfig.from_yaml("configs/rq3_4b.yaml") == DenseConfig.from_yaml("configs/B.yaml")
-    tr = T.RetrieverTrainConfig.from_yaml("configs/rq3_4b.yaml")
-    small = T.RetrieverTrainConfig.from_yaml("configs/rq3.yaml")
+    big = DenseConfig.from_yaml(data.ROOT / "configs/rq3_4b.yaml")
+    assert big == DenseConfig.from_yaml(data.ROOT / "configs/B.yaml")
+    tr = T.RetrieverTrainConfig.from_yaml(data.ROOT / "configs/rq3_4b.yaml")
+    small = T.RetrieverTrainConfig.from_yaml(data.ROOT / "configs/rq3.yaml")
     assert tr.model == "Qwen/Qwen3-Embedding-4B" and tr.lora_r == 16
     # Only the logged 4B changes differ from the 0.6B run.
     changed = {k for k in vars(tr) if getattr(tr, k) != getattr(small, k)}
     assert changed == {"model", "lora_r", "lr", "gradient_checkpointing", "grad_cache_chunk", "eval_batch_size"}
-    raw = yaml.safe_load(open("configs/rq3_4b.yaml"))
+    raw = yaml.safe_load(open(data.ROOT / "configs/rq3_4b.yaml"))
     assert raw["keep_model"] is False and raw["folds"] == "results/folds.csv"

@@ -16,6 +16,13 @@ The paper labels only the core-query rationales ("663 key-inspiration rationales
 This module holds everything that does not need the network: the taxonomy, turning the dataset
 into labeling units, the prompt, the JSON schema, parsing and validation of a model reply, and
 turning replies into a label table. The API call lives in scripts/label_inspiration_types.py.
+
+Usage (what that script does around each API call):
+
+    cfg = TypeConfig.from_yaml("configs/rq1_types.yaml")
+    units = rationale_units(ds.labels, ds.queries, ds.corpus)
+    prompt = (system_prompt(cfg), user_prompt(units.iloc[0], cfg))
+    labels = label_table(units, {unit_id: parse_reply(reply_text, cfg)}, cfg)
 """
 
 from __future__ import annotations
@@ -79,6 +86,23 @@ USER_TEMPLATE = (
 
 @dataclass
 class TypeConfig:
+    """Labeling settings, filled from configs/rq1_types.yaml (scripts/label_inspiration_types.py,
+    notebook 05; decision log, Nov 6, NEEDS REVIEW).
+
+    Fields:
+    - include_other: offer "other" (the paper's undefined ninth bar, with our wording) as a label.
+    - include_titles: show the credited paper titles in the prompt (abstracts are never shown).
+    - model: Anthropic model id used for labeling.
+    - effort: the API's effort setting for each call, passed through as given (default "low").
+    - max_tokens: cap on each reply, in tokens.
+    - dry_run_n: size of the fixed dry-run sample (half core, half subfield; dry_run_sample).
+    - seed: seed of the dry-run sample and of the script's other samples.
+    - price_in, price_out: USD per million input and output tokens, for the printed cost estimate.
+    - chars_per_token: characters per token for that estimate (the real count comes back in the
+      API usage).
+    - extra: any other top-level YAML keys, kept by from_yaml instead of raising; nothing reads them.
+    """
+
     include_other: bool = True       # offer the paper's ninth label ("Others"), with our definition
     include_titles: bool = True      # show the credited paper titles in the prompt
     model: str = "claude-opus-5-5"
@@ -94,21 +118,26 @@ class TypeConfig:
 
     @classmethod
     def from_yaml(cls, path) -> "TypeConfig":
+        """Read a flat YAML file (configs/rq1_types.yaml); keys that are not fields go to `extra`."""
         raw = yaml.safe_load(Path(path).read_text()) or {}
         known = {k: raw.pop(k) for k in list(raw) if k in cls.__dataclass_fields__}
         return cls(**known, extra=raw)
 
 
 def taxonomy(cfg: TypeConfig | None = None) -> list[tuple[str, str, str]]:
+    """The (key, name, definition) triples offered to the model: the paper's eight types, then
+    "other" when cfg.include_other."""
     cfg = cfg or TypeConfig()
     return PAPER_TYPES + ([OTHER_TYPE] if cfg.include_other else [])
 
 
 def type_keys(cfg: TypeConfig | None = None) -> list[str]:
+    """The keys of taxonomy(cfg), in order: the only values a reply's "types" may hold."""
     return [k for k, _, _ in taxonomy(cfg)]
 
 
 def system_prompt(cfg: TypeConfig | None = None) -> str:
+    """SYSTEM_PROMPT with the taxonomy filled in, one "- key (Name): definition" line per type."""
     lines = [f"- {key} ({name}): {definition}" for key, name, definition in taxonomy(cfg)]
     return SYSTEM_PROMPT.format(taxonomy="\n".join(lines))
 
@@ -153,6 +182,9 @@ def rationale_units(labels: pd.DataFrame, queries: pd.DataFrame, corpus: pd.Data
 
 
 def user_prompt(unit, cfg: TypeConfig | None = None) -> str:
+    """The user message for one unit (a rationale_units row): the question, the credited paper
+    title(s) and the author's rationale. Titles are replaced by "(title not shown)" when
+    cfg.include_titles is false or no title is known."""
     cfg = cfg or TypeConfig()
     titles = [t for t in unit["titles"] if t] if cfg.include_titles else []
     if titles:

@@ -1,13 +1,20 @@
+"""Tests for insight.data (src/insight/data.py): loading, date parsing and the date filter.
+
+Toy checks (no data needed): all four date formats and the 1899 placeholder parse, the
+per-question candidate mask (same-day allowed, undated kept, labeled late papers exempt),
+and configs/data.yaml. Full-data checks: table sizes 190,896 / 894 / 207 / 687, label counts,
+every labeled id resolves, one core query per project, and the date filter never drops a
+labeled paper while the strict filter loses exactly the 27 late credited pairs.
+The full-data tests are skipped when the dataset is not downloaded to data/.
+Run just this file: `uv run pytest tests/test_data.py -q`.
+"""
+
 import numpy as np
 import pandas as pd
 import pytest
+from conftest import needs_data
 
 from insight import data
-
-needs_data = pytest.mark.skipif(
-    not (data.DATA_DIR / "corpus.parquet").exists(),
-    reason="full dataset not downloaded (run scripts/download_data.py)",
-)
 
 
 # Toy tests: no data needed.
@@ -41,6 +48,7 @@ def test_config_from_yaml():
 
 @pytest.fixture(scope="module")
 def ds():
+    """The full dataset, loaded once for the module."""
     return data.load()
 
 
@@ -94,6 +102,7 @@ def test_dates_parse(ds):
 
 @pytest.fixture(scope="module")
 def masks(ds):
+    """Per-question candidate masks for the full dataset, built once for the module."""
     return data.candidate_masks(ds)
 
 

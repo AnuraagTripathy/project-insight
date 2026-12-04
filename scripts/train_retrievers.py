@@ -40,12 +40,14 @@ COLS = ["ndcg@20", "recall@5", "recall@20", "recall@100", "mrr"]
 
 
 def summarize(per_q: pd.DataFrame) -> pd.DataFrame:
+    """Mean of each ranking metric present in per_q, per question kind, with the question count n."""
     s = per_q.groupby("kind")[[c for c in COLS if c in per_q]].mean()
     s.insert(0, "n", per_q.groupby("kind").size())
     return s
 
 
 def free_memory():
+    """Release Python garbage and cached GPU memory between folds (a fold loads two models)."""
     gc.collect()
     try:
         import torch
@@ -57,6 +59,7 @@ def free_memory():
 
 
 def main():
+    """Train, re-encode and search each requested fold, then combine the folds into one shortlist."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(data.ROOT / "configs" / "rq3.yaml"))
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="test folds to run (default all)")

@@ -1,24 +1,24 @@
+"""Tests for insight.retrieve_dense (src/insight/retrieve_dense.py): dense retrieval, condition B.
+
+Toy checks: the query format matches the Qwen3-Embedding model card, paper text is title, newline,
+abstract, last-token pooling works with left and right padding, exact inner-product search gives
+the right order and scores, ties break by id, the date mask still returns k papers and equals brute
+force on random data, the run table format, and configs/B.yaml. Real-model checks reproduce the
+model card's reference scores: the 0.6B test is skipped when Qwen/Qwen3-Embedding-0.6B is not in
+the local Hugging Face cache, the 4B test when Qwen/Qwen3-Embedding-4B is not.
+Run just this file: `uv run pytest tests/test_retrieve_dense.py -q`.
+"""
+
 import numpy as np
 import pandas as pd
 import pytest
 import torch
+from conftest import model_cached
 
 from insight import data, metrics, retrieve_dense as R
 
-
-def _cached(model_id: str) -> bool:
-    """True if the model's weights are already in the local Hugging Face cache."""
-    try:
-        from huggingface_hub import try_to_load_from_cache
-    except ImportError:
-        return False
-    # Small checkpoints ship one safetensors file, larger ones a sharded index.
-    return any(isinstance(try_to_load_from_cache(model_id, f), str)
-               for f in ("model.safetensors", "model.safetensors.index.json"))
-
-
 SMALL = "Qwen/Qwen3-Embedding-0.6B"
-needs_small_model = pytest.mark.skipif(not _cached(SMALL), reason=f"{SMALL} not in the local HF cache")
+needs_small_model = pytest.mark.skipif(not model_cached(SMALL), reason=f"{SMALL} not in the local HF cache")
 
 
 def test_format_query_matches_model_card():
@@ -42,6 +42,7 @@ def test_last_token_pool_left_and_right_padding():
 
 
 def _unit(rows):
+    """Rows as float32 vectors scaled to unit length."""
     v = np.asarray(rows, dtype=np.float32)
     return v / np.linalg.norm(v, axis=1, keepdims=True)
 
@@ -119,7 +120,7 @@ def test_encoder_reproduces_model_card_scores():
 LARGE = "Qwen/Qwen3-Embedding-4B"
 
 
-@pytest.mark.skipif(not _cached(LARGE), reason=f"{LARGE} not in the local HF cache")
+@pytest.mark.skipif(not model_cached(LARGE), reason=f"{LARGE} not in the local HF cache")
 def test_encoder_4b_close_to_model_card_scores_in_bf16():
     # Reference scores printed in the Qwen3-Embedding-4B model card. bf16 on CPU, so a looser tolerance.
     cfg = R.DenseConfig(model=LARGE, dtype="bfloat16", instruction="Given a web search query, retrieve relevant passages that answer the query")

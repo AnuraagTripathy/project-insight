@@ -61,6 +61,7 @@ def combine(tag: str, n: int, out, tdir):
 
 
 def main():
+    """Rerank the shortlist (or merge shard outputs with --combine) and write the run, pairs and metrics."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(data.ROOT / "configs" / "C.yaml"))
     ap.add_argument("--shortlist", default=None, help="override the config's shortlist")

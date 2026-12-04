@@ -40,6 +40,7 @@ from insight import data, rerank as R, train_reranker as T
 
 
 def load_reranker(cfg: R.RerankConfig, adapter_dir: Path | None = None):
+    """A fresh Qwen3-Reranker from `cfg`, with the LoRA adapter in `adapter_dir` loaded on top if given."""
     rr = R.Reranker(cfg)
     if adapter_dir is not None:
         from peft import PeftModel
@@ -49,6 +50,7 @@ def load_reranker(cfg: R.RerankConfig, adapter_dir: Path | None = None):
 
 
 def summarize(per_q: pd.DataFrame) -> pd.DataFrame:
+    """Mean of each metric present in per_q, per question kind, with the question count n."""
     cols = [c for c in R.METRIC_COLS if c in per_q]
     s = per_q.groupby("kind")[cols].mean()
     s.insert(0, "n", per_q.groupby("kind").size())
@@ -56,6 +58,7 @@ def summarize(per_q: pd.DataFrame) -> pd.DataFrame:
 
 
 def main():
+    """Train (or rescore with saved adapters) each requested fold, then combine all folds' held-out scores."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(data.ROOT / "configs" / "D.yaml"))
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="test folds to run (default all)")

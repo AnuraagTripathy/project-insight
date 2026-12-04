@@ -17,6 +17,7 @@ RANK_COLS = ["recall@5", "recall@20", "recall@100", "ndcg@20", "mrr"]
 
 
 def main():
+    """Re-sort every reranked run in results/ by (score, shortlist rank) and refresh its ranking metrics."""
     table = data.load_labels().set_index("query_id")
     res = data.ROOT / "results"
     for path in sorted(res.glob("run_*.parquet")):

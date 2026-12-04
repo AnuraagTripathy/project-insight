@@ -33,6 +33,7 @@ GATE_TOL = 0.03
 
 
 def main():
+    """Encode (or with --reuse reload) the vectors, search, write the shortlist and metrics, check the gate."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(data.ROOT / "configs" / "B.yaml"))
     ap.add_argument("--out-dir", default=str(data.ROOT / "results"))

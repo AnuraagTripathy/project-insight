@@ -29,6 +29,15 @@ prints. Training (D, E) uses the same score, so ``score_inputs`` keeps gradients
 The instruction asks about inspiration rather than relevance. Neither the model card nor
 ScholarCatalyst gives a pointwise inspiration instruction (the paper's Appendix G.2 prompt is
 listwise), so ours is condensed from that listwise prompt (decision log, Nov 9).
+
+The module also holds the thinking variant (`think_score`: the model reasons before it answers),
+`rerank_run` and `sort_run` (rescore a shortlist and re-sort it, equal scores in shortlist order),
+and `per_question` (the per-question metric table every condition reports).
+
+Usage (scripts/run_rerank.py does this for a whole shortlist):
+
+    rr = Reranker(RerankConfig.from_yaml("configs/C.yaml"))
+    s = rr.score(["a research question"], ["paper title\\npaper abstract"])
 """
 
 from dataclasses import dataclass, field
@@ -37,6 +46,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
+
+from insight.data import doc_texts  # noqa: F401  (re-exported: scripts call rerank.doc_texts)
 
 # Model card, Transformers usage: the text before and after "<Instruct>: ...<Document>: ...".
 PREFIX = (
@@ -60,6 +71,26 @@ INSPIRATION_INSTRUCTION = (
 
 @dataclass
 class RerankConfig:
+    """Reranker settings, filled from the `rerank` section of configs/C.yaml (condition C,
+    scripts/run_rerank.py) and of configs/D.yaml, D_core.yaml, E.yaml and E_rq3.yaml
+    (scripts/train_rerankers.py), whose sections must equal C's so that only training differs.
+    scripts/run_rerank.py can override model, dtype, batch_size and depth on the command line.
+
+    Fields:
+    - model: Hugging Face id (or local path) of the Qwen3-Reranker checkpoint.
+    - instruction: the text after "<Instruct>: " in the prompt. Default INSPIRATION_INSTRUCTION;
+      CARD_INSTRUCTION is the model card's relevance instruction.
+    - fields, field_sep: corpus columns joined into the paper text and the separator between
+      them (insight.data.doc_texts).
+    - max_length: cap on the whole prompt, in tokens; only the middle part is truncated.
+    - batch_size: (question, paper) pairs per forward pass when scoring.
+    - dtype: torch dtype name of the weights, "bfloat16" or "float32".
+    - attn_implementation: attention kernel passed to Transformers ("sdpa"), or None for the
+      library's default.
+    - depth: shortlist papers rescored per question (the top `depth` ranks).
+    - top_k: reranked papers written per question.
+    """
+
     model: str = "Qwen/Qwen3-Reranker-0.6B"
     instruction: str = INSPIRATION_INSTRUCTION
     fields: list[str] = field(default_factory=lambda: ["title", "text"])
@@ -73,6 +104,7 @@ class RerankConfig:
 
     @classmethod
     def from_yaml(cls, path):
+        """Read the `rerank` section of a condition config; a missing section gives the defaults."""
         raw = yaml.safe_load(Path(path).read_text()) or {}
         return cls(**raw.get("rerank", {}))
 
@@ -82,16 +114,18 @@ def format_pair(query: str, doc: str, instruction: str = INSPIRATION_INSTRUCTION
     return f"<Instruct>: {instruction}\n<Query>: {query}\n<Document>: {doc}"
 
 
-def doc_texts(corpus: pd.DataFrame, fields=("title", "text"), sep="\n") -> list[str]:
-    """One string per paper: the chosen fields joined by `sep`, empty fields left out."""
-    cols = corpus[list(fields)].fillna("").astype(str)
-    return [sep.join(v.strip() for v in row if v.strip()) for row in cols.itertuples(index=False)]
-
-
 class Reranker:
     """Qwen3-Reranker wrapper: (question, paper text) pairs in, scores z_yes - z_no out."""
 
     def __init__(self, cfg: RerankConfig = RerankConfig(), device: str | None = None, model=None):
+        """Load the tokenizer and model and look up the token ids the score needs.
+
+        cfg: model id, instruction, prompt cap, batch size, dtype and attention kernel.
+        device: "cuda" or "cpu"; None picks cuda when it is available.
+        model: an already loaded causal LM to use instead of loading cfg.model (used as given:
+            not moved to `device` and not put in eval mode). The tokenizer always comes from
+            cfg.model and pads on the left, so the last position of every row is the answer slot.
+        """
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -246,6 +280,7 @@ def rerank_run(shortlist: pd.DataFrame, question_of: dict, text_of: dict, score_
     (sort_run).
     """
     sl = shortlist[shortlist["rank"] <= depth].sort_values(["query_id", "rank"])
+    # One score_fn call for every pair of every question, in shortlist order.
     scores = score_fn([question_of[q] for q in sl.query_id], [text_of[d] for d in sl.doc_id], **score_kw)
     df = pd.DataFrame({"query_id": sl.query_id.to_numpy(), "doc_id": sl.doc_id.to_numpy(),
                        "score": np.asarray(scores, dtype=np.float64), "first_rank": sl["rank"].to_numpy()})
@@ -258,10 +293,11 @@ def sort_run(df: pd.DataFrame) -> pd.DataFrame:
     """Order each question's papers by descending score and set `rank` (1 = best).
 
     Equal scores keep the shortlist order (`first_rank`). Reranker scores come from bf16 logits,
-    so they move in steps of about 0.06 to 0.125 and a third of neighbouring scores tie; ordering
+    so they move in steps of about 0.06 to 0.125 and 8% to 39% of neighbouring scores in a run tie; ordering
     ties by paper id, as before Nov 28, put arXiv ids before OpenAlex (oa_) and Semantic Scholar
     (s2_) ids, a bias unrelated to the paper (decision log, Nov 28).
     """
+    # Sort key: question, then score descending (as -score), then shortlist rank ascending.
     df = df.assign(neg=-df.score).sort_values(["query_id", "neg", "first_rank"], kind="stable")
     df = df.drop(columns="neg").reset_index(drop=True)
     df["rank"] = df.groupby("query_id").cumcount() + 1

@@ -8,6 +8,11 @@ split: every question of a project lands in the same fold.
 `n_folds` folds (sizes differ by at most one). For test fold f, `split` returns the test
 questions (fold f) and divides the remaining projects into train and an inner validation set
 (`val_frac` of the training projects, also chosen with the seed) for tuning and early stopping.
+
+Usage (scripts/make_folds.py writes results/folds.csv, which every condition reads):
+
+    cfg = FoldConfig.from_yaml("configs/folds.yaml")
+    s = split(queries, fold=0, cfg=cfg)   # s.train, s.val, s.test: lists of query ids
 """
 
 from dataclasses import dataclass
@@ -22,17 +27,29 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @dataclass
 class FoldConfig:
+    """Cross-validation settings, filled from configs/folds.yaml (scripts/make_folds.py).
+
+    Fields:
+    - n_folds: number of project-level folds; each serves once as the test fold.
+    - val_frac: share of the training projects held out as inner validation, 0 to 1.
+    - seed: seed of the project shuffle and of each fold's validation draw.
+    """
+
     n_folds: int = 5
     val_frac: float = 0.2
     seed: int = 0
 
     @classmethod
     def from_yaml(cls, path):
+        """Read a flat YAML file (configs/folds.yaml); an empty file gives the defaults."""
         return cls(**(yaml.safe_load(Path(path).read_text()) or {}))
 
 
 @dataclass
 class Split:
+    """Question ids of one test fold: train (gradient steps), val (inner validation, for tuning
+    and early stopping) and test (held out, scored once). No project spans two of the lists."""
+
     fold: int
     train: list[str]  # query ids
     val: list[str]
@@ -44,6 +61,7 @@ def assign_folds(project_ids, n_folds: int = 5, seed: int = 0) -> pd.Series:
     projects = np.array(sorted(set(project_ids)))
     order = np.random.default_rng(seed).permutation(len(projects))
     folds = np.empty(len(projects), dtype=int)
+    # Round-robin over the shuffled order: the i-th shuffled project gets fold i mod n_folds.
     folds[order] = np.arange(len(projects)) % n_folds
     return pd.Series(folds, index=pd.Index(projects, name="paper_id"), name="fold")
 

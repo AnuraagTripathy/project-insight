@@ -31,6 +31,13 @@ This is a proxy for full-corpus Recall@100 (decision log, Nov 18).
 
 Leakage: `fold_examples` reads only the train and validation questions of a split, never the
 test fold's labels; a test checks its output does not change when the test rows are removed.
+
+Usage (scripts/train_retrievers.py runs this for each of the five folds):
+
+    examples, val_q = fold_examples(table, split, cfg)
+    train(encoder, examples, table, question_of, text_of, cfg, val_q, pool_ids, len(corpus))
+    run_df, doc_emb, q_emb = retrieve_fold(encoder, corpus.id, texts, split.test, question_of, mask_fn,
+                                           cfg.instruction, cfg.max_length_query, cfg.max_length_doc)
 """
 
 import math
@@ -49,6 +56,40 @@ from insight.retrieve_dense import PAPER_INSTRUCTION, DenseIndex, format_query, 
 
 @dataclass
 class RetrieverTrainConfig:
+    """Retriever training settings, filled from the `train` section of configs/rq3.yaml (0.6B,
+    full fine-tuning) and configs/rq3_4b.yaml (4B, LoRA), read by scripts/train_retrievers.py
+    (decision log, Nov 18 and Nov 26).
+
+    Fields:
+    - model: Hugging Face id of the Qwen3-Embedding checkpoint to fine-tune.
+    - instruction: query instruction (format_query), the same as condition B's.
+    - max_length_query, max_length_doc: token caps for a question and for a paper.
+    - tau: InfoNCE temperature (logits are cosine similarity / tau).
+    - hard_negatives: author-rejected papers sampled per example, drawn afresh each time the
+      example is batched (once per epoch).
+    - mask_project_positives: mask papers credited for a sibling question of the same project
+      (unless rejected for this question) instead of using them as negatives.
+    - lora_r: None for full fine-tuning, or the LoRA rank on target_modules.
+    - lora_alpha, lora_dropout, target_modules: the other LoRA settings (used only with lora_r).
+    - lr, weight_decay: AdamW learning rate and weight decay.
+    - warmup_frac: share of all steps spent in linear warmup; then linear decay to 0.
+    - epochs: maximum passes over the training examples.
+    - batch_size: (question, credited paper) examples per optimizer step.
+    - max_grad_norm: gradient clipping threshold (L2 norm over the trainable weights).
+    - gradient_checkpointing: recompute activations in the backward pass to save memory.
+    - grad_cache_chunk: texts per chunk for gradient caching (grad_cache_step), or None to embed
+      the whole batch at once.
+    - autocast: torch dtype name for mixed-precision forward passes ("bfloat16"), or None.
+    - eval_every: steps between validation checks; None means once per epoch.
+    - patience: validation checks without improvement before training stops.
+    - val_pool_size: unlabeled corpus papers sampled into the validation pool.
+    - val_k: the full-corpus depth the pool recall stands in for (k' is scaled from it, pool_k).
+    - eval_batch_size: texts per forward pass when encoding the validation pool.
+    - kinds: question kinds used for training and validation.
+    - seed: seed of every random step (shuffling, hard-negative draws, LoRA initialization; the
+      script also passes it to val_pool).
+    """
+
     model: str = "Qwen/Qwen3-Embedding-0.6B"
     instruction: str = PAPER_INSTRUCTION  # same query instruction as condition B
     max_length_query: int = 512
@@ -86,6 +127,7 @@ class RetrieverTrainConfig:
 
     @classmethod
     def from_yaml(cls, path):
+        """Read the `train` section of an RQ3 config; a missing section gives the defaults."""
         raw = yaml.safe_load(Path(path).read_text()) or {}
         return cls(**raw.get("train", {}))
 
@@ -298,10 +340,13 @@ def prepare_model(encoder, cfg: RetrieverTrainConfig):
 
 
 def _state(model) -> dict:
+    """A CPU copy of the trainable weights (every weight in full fine-tuning, the adapters with LoRA)."""
     return {n: p.detach().cpu().clone() for n, p in model.named_parameters() if p.requires_grad}
 
 
 def _load_state(model, state: dict):
+    """Copy weights saved by _state back into the model in place, on each parameter's own device
+    and dtype (used to restore the best checkpoint after early stopping)."""
     params = dict(model.named_parameters())
     for n, v in state.items():
         params[n].data.copy_(v.to(params[n].device, params[n].dtype))
@@ -315,7 +360,8 @@ def train(encoder, examples: pd.DataFrame, table: pd.DataFrame, question_of: dic
     examples: columns query_id, pos_id (training questions only). table: indexed by query id,
     columns positives, negatives and (for project masking) paper_id; only rows of the examples'
     questions and val_q are read (project positives come from the examples' questions, which hold
-    every question of their projects since folds never split a project). val_q / pool_ids None: no evaluation, the last weights are kept.
+    every question of their projects since folds never split a project).
+    val_q / pool_ids None: no evaluation, the last weights are kept.
     corpus_size: for k' (defaults to the pool size, so k' = val_k).
     Returns the history (one row per evaluation), best step and best validation recall; the best
     weights are loaded into the model and it is left in eval mode.
@@ -332,6 +378,7 @@ def train(encoder, examples: pd.DataFrame, table: pd.DataFrame, question_of: dic
     steps_per_epoch = math.ceil(len(examples) / cfg.batch_size)
     total = max(1, steps_per_epoch * cfg.epochs)
     warm = int(cfg.warmup_frac * total)
+    # Learning-rate factor: linear warmup over the first `warm` steps, then linear decay to 0 at `total`.
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: (s + 1) / max(1, warm) if s < warm else max(0.0, (total - s) / max(1, total - warm)))
     eval_every = cfg.eval_every or steps_per_epoch
@@ -339,6 +386,8 @@ def train(encoder, examples: pd.DataFrame, table: pd.DataFrame, question_of: dic
     k = pool_k(cfg.val_k, len(pool_ids), corpus_size or len(pool_ids)) if do_eval else None
 
     def evaluate():
+        """Validation pool recall and pairwise accuracy with the current weights (NaN for both
+        when there is no validation set)."""
         return evaluate_pool(encoder, table, val_q, pool_ids, question_of, text_of, k, cfg) if do_eval \
             else {"val_recall": math.nan, "val_pairwise_acc": math.nan}
 

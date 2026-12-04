@@ -1,3 +1,12 @@
+"""Tests for insight.fusion (src/insight/fusion.py): z-score fusion of retriever and reranker scores.
+
+Toy checks on one question with 4 papers: fusion weight 0 and 1 give the two input orders, ties
+keep the shortlist order, z-scores are taken per question (scale and shift do not matter), and
+mismatched rows raise. Nested weight choice never uses the held-out fold's own scores, and a small
+nested_fuse run returns one weight and one ranked list per fold. Nothing is skipped: no data or
+model needed. Run just this file: `uv run pytest tests/test_fusion.py -q`.
+"""
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -6,6 +15,7 @@ from insight import fusion as F
 
 
 def _toy():
+    """Retriever and reranker scores for one question whose two orders are exact mirror images."""
     # One question, 4 papers. The retriever orders a > b > c > d, the reranker d > c > b > a.
     first = pd.DataFrame({"query_id": "q", "doc_id": list("abcd"), "score": [0.9, 0.8, 0.7, 0.6],
                           "rank": [1, 2, 3, 4]})
