@@ -1,51 +1,51 @@
-unit_id,query_id,kind,llm_types,anuraag_types,agrees
-q_2506.08140_core_query_0::arxiv_2504.21798,q_2506.08140_core_query_0,core,generalization;evidence,,
-q_2602.01083_core_query_0::arxiv_2510.15814,q_2602.01083_core_query_0,core,reframing;evidence,,
-q_2503.07982_core_query_0::arxiv_2308.01779,q_2503.07982_core_query_0,core,limitation,,
-q_2506.04708_core_query_0::arxiv_2406.16858,q_2506.04708_core_query_0,core,method;limitation,,
-q_2604.05336_core_query_0::arxiv_2509.19199,q_2604.05336_core_query_0,core,motivation,,
-q_2602.03066_core_query_0::s2_21cef3fcb586019ddd36c7172e5c93fdb5b08df1,q_2602.03066_core_query_0,core,limitation,,
-q_2505.09144_core_query_0::arxiv_2502.06440,q_2505.09144_core_query_0,core,generalization;method,,
-q_2603.00039_core_query_0::arxiv_2305.17926,q_2603.00039_core_query_0,core,reframing;phenomenon,,
-q_2510.04234_core_query_0::arxiv_2205.09991,q_2510.04234_core_query_0,core,method;generalization,,
-q_2604.05318_core_query_0::arxiv_2310.15515,q_2604.05318_core_query_0,core,method;evidence,,
-q_2605.15622_core_query_0::arxiv_2402.11592,q_2605.15622_core_query_0,core,evidence,,
-q_2506.01153_core_query_0::arxiv_2201.12204,q_2506.01153_core_query_0,core,reframing;evidence,,
-q_2509.03951_core_query_0::arxiv_2410.08611,q_2509.03951_core_query_0,core,evidence,,
-q_2505.21955_core_query_0::arxiv_2311.15596,q_2505.21955_core_query_0,core,generalization,,
-q_2602.03066_core_query_0::arxiv_1912.01198,q_2602.03066_core_query_0,core,reframing;generalization,,
-q_2601.09083_core_query_0::arxiv_2411.04975,q_2601.09083_core_query_0,core,method;generalization;evidence,,
-q_2509.18671_core_query_0::arxiv_2509.01658,q_2509.18671_core_query_0,core,limitation,,
-q_2602.20133_core_query_0::arxiv_2601.10657,q_2602.20133_core_query_0,core,evidence;reframing,,
-q_2602.16682_core_query_0::arxiv_2412.14171,q_2602.16682_core_query_0,core,limitation;generalization,,
-q_2605.11387_core_query_0::arxiv_2307.10710,q_2605.11387_core_query_0,core,reframing;generalization,,
-q_2510.13903_core_query_0::arxiv_2505.11107,q_2510.13903_core_query_0,core,reframing;motivation,,
-q_2511.05924_core_query_0::arxiv_2410.16295,q_2511.05924_core_query_0,core,method;generalization,,
-q_2504.10143_core_query_0::arxiv_1907.02893,q_2504.10143_core_query_0,core,reframing;evidence,,
-q_2604.04247_core_query_0::arxiv_2510.04618,q_2604.04247_core_query_0,core,framework;generalization,,
-q_2502.17894_core_query_0::arxiv_2303.09551,q_2502.17894_core_query_0,core,method;generalization;evidence,,
-q_2507.06542_subfield_query_1,q_2507.06542_subfield_query_1,subfield,evidence;limitation;framework,,
-q_2503.00699_subfield_query_2,q_2503.00699_subfield_query_2,subfield,evidence,,
-q_2602.04037_subfield_query_0,q_2602.04037_subfield_query_0,subfield,other,,
-q_2510.04234_subfield_query_2,q_2510.04234_subfield_query_2,subfield,framework,,
-q_2510.27172_subfield_query_1,q_2510.27172_subfield_query_1,subfield,method,,
-q_2509.25424_subfield_query_0,q_2509.25424_subfield_query_0,subfield,other,,
-q_2604.11753_subfield_query_1,q_2604.11753_subfield_query_1,subfield,framework,,
-q_2604.05336_subfield_query_0,q_2604.05336_subfield_query_0,subfield,other,,
-q_2509.23098_subfield_query_1,q_2509.23098_subfield_query_1,subfield,other,,
-q_2505.22785_subfield_query_2,q_2505.22785_subfield_query_2,subfield,reframing,,
-q_2502.01481_subfield_query_2,q_2502.01481_subfield_query_2,subfield,method,,
-q_2602.04037_subfield_query_3,q_2602.04037_subfield_query_3,subfield,other,,
-q_2602.24014_subfield_query_2,q_2602.24014_subfield_query_2,subfield,method,,
-q_2505.03519_subfield_query_2,q_2505.03519_subfield_query_2,subfield,evidence,,
-q_2510.21834_subfield_query_2,q_2510.21834_subfield_query_2,subfield,other,,
-q_2606.18247_subfield_query_3,q_2606.18247_subfield_query_3,subfield,framework;evidence,,
-q_2604.10546_subfield_query_1,q_2604.10546_subfield_query_1,subfield,evidence;limitation,,
-q_2505.14615_subfield_query_0,q_2505.14615_subfield_query_0,subfield,other,,
-q_2602.15922_subfield_query_0,q_2602.15922_subfield_query_0,subfield,framework;limitation,,
-q_2509.01765_subfield_query_1,q_2509.01765_subfield_query_1,subfield,method,,
-q_2510.10125_subfield_query_0,q_2510.10125_subfield_query_0,subfield,other,,
-q_2505.18600_subfield_query_1,q_2505.18600_subfield_query_1,subfield,method;generalization,,
-q_2512.20352_subfield_query_2,q_2512.20352_subfield_query_2,subfield,method,,
-q_2505.09131_subfield_query_2,q_2505.09131_subfield_query_2,subfield,other,,
-q_2510.05552_subfield_query_0,q_2510.05552_subfield_query_0,subfield,framework;method,,
+unit_id,query_id,kind,llm_types,check_types,agrees,note,checked_by
+q_2506.08140_core_query_0::arxiv_2504.21798,q_2506.08140_core_query_0,core,generalization;evidence,generalization;evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.01083_core_query_0::arxiv_2510.15814,q_2602.01083_core_query_0,core,reframing;evidence,reframing;evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2503.07982_core_query_0::arxiv_2308.01779,q_2503.07982_core_query_0,core,limitation,limitation,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2506.04708_core_query_0::arxiv_2406.16858,q_2506.04708_core_query_0,core,method;limitation,method;limitation,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2604.05336_core_query_0::arxiv_2509.19199,q_2604.05336_core_query_0,core,motivation,motivation,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.03066_core_query_0::s2_21cef3fcb586019ddd36c7172e5c93fdb5b08df1,q_2602.03066_core_query_0,core,limitation,limitation,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2505.09144_core_query_0::arxiv_2502.06440,q_2505.09144_core_query_0,core,generalization;method,generalization;method,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2603.00039_core_query_0::arxiv_2305.17926,q_2603.00039_core_query_0,core,reframing;phenomenon,phenomenon;reframing;evidence,yes,"Same two main types in swapped order; I also read a minor evidence cue (calibration reduces the bias) that the LLM left out, acceptable either way.","Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2510.04234_core_query_0::arxiv_2205.09991,q_2510.04234_core_query_0,core,method;generalization,generalization;method;evidence,partly,LLM omits evidence although the author explicitly cites the source's test-time success as support; the method vs generalization order is a wash.,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2604.05318_core_query_0::arxiv_2310.15515,q_2604.05318_core_query_0,core,method;evidence,method;evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2605.15622_core_query_0::arxiv_2402.11592,q_2605.15622_core_query_0,core,evidence,evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2506.01153_core_query_0::arxiv_2201.12204,q_2506.01153_core_query_0,core,reframing;evidence,evidence,yes,I gave evidence only; on reflection the LLM's added reframing (the data-as-function abstraction carried to the whole pipeline) is fair.,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2509.03951_core_query_0::arxiv_2410.08611,q_2509.03951_core_query_0,core,evidence,evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2505.21955_core_query_0::arxiv_2311.15596,q_2505.21955_core_query_0,core,generalization,generalization;motivation,yes,I added a weak motivation (expected impact of extending an early benchmark); generalization alone is acceptable.,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.03066_core_query_0::arxiv_1912.01198,q_2602.03066_core_query_0,core,reframing;generalization,generalization;reframing,yes,Same set in swapped order; whether the spectral-bias finding is extended or used as a lens is a toss-up.,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2601.09083_core_query_0::arxiv_2411.04975,q_2601.09083_core_query_0,core,method;generalization;evidence,method;generalization;evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2509.18671_core_query_0::arxiv_2509.01658,q_2509.18671_core_query_0,core,limitation,limitation,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.20133_core_query_0::arxiv_2601.10657,q_2602.20133_core_query_0,core,evidence;reframing,evidence;method,yes,"Same main type; the second differs (I said method, LLM reframing) and the rationale calls it a view, so reframing is defensible.","Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.16682_core_query_0::arxiv_2412.14171,q_2602.16682_core_query_0,core,limitation;generalization,limitation,yes,"LLM adds generalization (extending the spatial benchmark idea to observer-level interaction), a fair secondary type next to the shared limitation.","Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2605.11387_core_query_0::arxiv_2307.10710,q_2605.11387_core_query_0,core,reframing;generalization,reframing;generalization;evidence,partly,LLM omits evidence even though the author says the source's empirical results were why they expected the idea to work.,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2510.13903_core_query_0::arxiv_2505.11107,q_2510.13903_core_query_0,core,reframing;motivation,reframing;motivation,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2511.05924_core_query_0::arxiv_2410.16295,q_2511.05924_core_query_0,core,method;generalization,method;generalization,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2504.10143_core_query_0::arxiv_1907.02893,q_2504.10143_core_query_0,core,reframing;evidence,reframing;evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2604.04247_core_query_0::arxiv_2510.04618,q_2604.04247_core_query_0,core,framework;generalization,framework;evidence,partly,LLM omits evidence that the author states outright (expected success because the source showed sequential evolution works); its added generalization is acceptable.,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2502.17894_core_query_0::arxiv_2303.09551,q_2502.17894_core_query_0,core,method;generalization;evidence,method;generalization,yes,LLM adds evidence for the source having shown occupancy gives fuller 3D understanding; mild but defensible.,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2507.06542_subfield_query_1,q_2507.06542_subfield_query_1,subfield,evidence;limitation;framework,evidence;limitation;framework,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2503.00699_subfield_query_2,q_2503.00699_subfield_query_2,subfield,evidence,reframing,no,"No overlap: the terse rationale only says the papers give insights on multi-mode exploration, which I read as reframing (both are perspective papers); evidence is also plausible, low confidence.","Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.04037_subfield_query_0,q_2602.04037_subfield_query_0,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2510.04234_subfield_query_2,q_2510.04234_subfield_query_2,subfield,framework,framework,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2510.27172_subfield_query_1,q_2510.27172_subfield_query_1,subfield,method,method,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2509.25424_subfield_query_0,q_2509.25424_subfield_query_0,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2604.11753_subfield_query_1,q_2604.11753_subfield_query_1,subfield,framework,framework,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2604.05336_subfield_query_0,q_2604.05336_subfield_query_0,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2509.23098_subfield_query_1,q_2509.23098_subfield_query_1,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2505.22785_subfield_query_2,q_2505.22785_subfield_query_2,subfield,reframing,reframing,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2502.01481_subfield_query_2,q_2502.01481_subfield_query_2,subfield,method,method,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.04037_subfield_query_3,q_2602.04037_subfield_query_3,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.24014_subfield_query_2,q_2602.24014_subfield_query_2,subfield,method,other,no,"Rationale gives only a topical criterion (fundamental or multimodal SAE papers); LLM infers method from the question, I think other is more faithful, borderline (LLM itself chose other for the similar unit 37).","Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2505.03519_subfield_query_2,q_2505.03519_subfield_query_2,subfield,evidence,evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2510.21834_subfield_query_2,q_2510.21834_subfield_query_2,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2606.18247_subfield_query_3,q_2606.18247_subfield_query_3,subfield,framework;evidence,framework;evidence,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2604.10546_subfield_query_1,q_2604.10546_subfield_query_1,subfield,evidence;limitation,evidence;limitation,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2505.14615_subfield_query_0,q_2505.14615_subfield_query_0,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2602.15922_subfield_query_0,q_2602.15922_subfield_query_0,subfield,framework;limitation,framework;limitation,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2509.01765_subfield_query_1,q_2509.01765_subfield_query_1,subfield,method,method,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2510.10125_subfield_query_0,q_2510.10125_subfield_query_0,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2505.18600_subfield_query_1,q_2505.18600_subfield_query_1,subfield,method;generalization,method;generalization,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2512.20352_subfield_query_2,q_2512.20352_subfield_query_2,subfield,method,method,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2505.09131_subfield_query_2,q_2505.09131_subfield_query_2,subfield,other,other,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"
+q_2510.05552_subfield_query_0,q_2510.05552_subfield_query_0,subfield,framework;method,framework;method,yes,,"Claude Opus 5.5, blind second pass (delegated by the author, Dec 3); not a human check"

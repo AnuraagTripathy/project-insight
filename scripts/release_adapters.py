@@ -27,7 +27,9 @@ CONDITIONS = {
           "Condition D: LoRA on Qwen3-Reranker-0.6B trained with a pairwise loss on (question, author-credited, "
           "author-rejected) paper pairs."),
     "E": ("Qwen/Qwen3-Reranker-0.6B", "reranker",
-          "Condition E: as D, plus unlabeled shortlist papers (ranks 30 to 100) as weak negatives at weight 0.3."),
+          "Condition E: as D, plus unlabeled shortlist papers (ranks 30 to 100) as weak negatives, configured at "
+          "weight 0.3; a loss-normalization bug, fixed after this run, made their effective weight about 0.43 of "
+          "an author pair (project decision log, Nov 28)."),
     "D_core": ("Qwen/Qwen3-Reranker-0.6B", "reranker",
                "Ablation D_core: as D, trained on core questions only."),
     "rq3_4b": ("Qwen/Qwen3-Embedding-4B", "retriever",

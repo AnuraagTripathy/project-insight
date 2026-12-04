@@ -112,7 +112,7 @@ Every GPU script has a CPU smoke-test form in its docstring (tiny model slice, a
 - `01_explore_dataset`: schema, label counts, date and category quirks.
 - `02_bm25_baseline`, `03_dense_baseline`: conditions A and B against the paper (reproduction gate: within 0.03).
 - `04_rq1_coverage`: RQ1 rank bins and the cross-field gap, under B and under the pipeline.
-- `05_rq1_types`: RQ1 by inspiration type, label reliability, and the 50-row hand-check sample.
+- `05_rq1_types`: RQ1 by inspiration type, label reliability, and the 50-unit label check.
 - `06_rq2_results`: RQ2, conditions A to E, C4B, fusion, why trained rerankers lose, the reasoning check.
 - `07_rq3_results`: RQ3, both trained retrievers and the full pipeline.
 - `08_results_tables`: every condition and comparison with intervals; memorization, pre/post-release and date-filter checks.

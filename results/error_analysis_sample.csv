@@ -1,41 +1,41 @@
-query_id,kind,doc_id,split,group,B,RQ3_4B,C4B,pipeline,judgment
-q_2505.16652_subfield_query_0,subfield,arxiv_2403.18715,in-field,lost,7.0,25.0,39.0,28.0,
-q_2506.03642_subfield_query_2,subfield,arxiv_2412.14166,in-field,lost,14.0,78.0,27.0,41.0,
-q_2507.01037_subfield_query_0,subfield,arxiv_2402.00041,cross-field,lost,11.0,34.0,21.0,24.0,
-q_2509.22830_subfield_query_0,subfield,s2_0ed8da38a5fb60cd5fc70d325a63e6120111756c,unknown,lost,12.0,14.0,54.0,30.0,
-q_2510.21834_subfield_query_2,subfield,arxiv_2105.08855,cross-field,lost,5.0,34.0,18.0,23.0,
-q_2603.29301_subfield_query_1,subfield,arxiv_2204.12318,in-field,lost,15.0,,1.0,,
-q_2605.11387_core_query_0,core,arxiv_2506.15799,cross-field,lost,13.0,21.0,43.0,31.0,
-q_2606.19496_subfield_query_0,subfield,arxiv_2111.09876,cross-field,lost,12.0,67.0,10.0,23.0,
-q_2503.07982_subfield_query_0,subfield,arxiv_2409.18961,in-field,"missed, in reach",36.0,11.0,65.0,32.0,
-q_2506.01153_core_query_0,core,arxiv_2505.23884,in-field,"missed, in reach",,26.0,,33.0,
-q_2506.15480_subfield_query_0,subfield,arxiv_2410.10796,cross-field,"missed, in reach",,68.0,,34.0,
-q_2509.23098_subfield_query_1,subfield,arxiv_2304.05653,in-field,"missed, in reach",,86.0,,55.0,
-q_2602.12063_core_query_0,core,arxiv_2511.14759,cross-field,"missed, in reach",,38.0,,37.0,
-q_2603.00873_core_query_0,core,arxiv_2409.12959,cross-field,"missed, in reach",54.0,67.0,6.0,27.0,
-q_2603.05425_core_query_0,core,arxiv_2511.16624,in-field,"missed, in reach",,20.0,,48.0,
-q_2607.01584_subfield_query_2,subfield,arxiv_2305.17926,cross-field,"missed, in reach",47.0,11.0,68.0,28.0,
-q_2502.01481_subfield_query_2,subfield,arxiv_2303.13506,in-field,"missed, out of reach",,,,,
-q_2505.09666_subfield_query_1,subfield,arxiv_2205.10782,in-field,"missed, out of reach",,,,,
-q_2507.20409_subfield_query_0,subfield,arxiv_2210.02406,in-field,"missed, out of reach",,,,,
-q_2509.11106_core_query_0,core,arxiv_2402.14992,in-field,"missed, out of reach",,,,,
-q_2510.00526_subfield_query_2,subfield,arxiv_2106.03831,cross-field,"missed, out of reach",,,,,
-q_2510.00526_subfield_query_2,subfield,arxiv_2010.07344,cross-field,"missed, out of reach",,,,,
-q_2510.00526_subfield_query_3,subfield,arxiv_2205.10279,cross-field,"missed, out of reach",,,,,
-q_2605.07769_core_query_0,core,arxiv_2506.09038,cross-field,"missed, out of reach",,,,,
-q_2504.06219_subfield_query_2,subfield,arxiv_2412.11302,in-field,promoted,78.0,21.0,22.0,19.0,
-q_2504.10143_subfield_query_2,subfield,arxiv_1907.02893,cross-field,promoted,55.0,1.0,1.0,1.0,
-q_2510.02263_subfield_query_0,subfield,arxiv_2504.15466,in-field,promoted,28.0,38.0,12.0,19.0,
-q_2510.04234_subfield_query_2,subfield,arxiv_2211.15657,cross-field,promoted,27.0,37.0,5.0,12.0,
-q_2512.20770_subfield_query_3,subfield,arxiv_2404.15506,in-field,promoted,64.0,35.0,3.0,14.0,
-q_2604.04932_core_query_0,core,arxiv_2503.00258,in-field,promoted,80.0,16.0,22.0,14.0,
-q_2604.17654_subfield_query_3,subfield,arxiv_2412.15287,cross-field,promoted,35.0,28.0,7.0,12.0,
-q_2605.30329_subfield_query_1,subfield,arxiv_2506.20803,cross-field,promoted,32.0,15.0,10.0,13.0,
-q_2501.01540_subfield_query_2,subfield,arxiv_2410.06238,in-field,rescued,,24.0,,13.0,
-q_2505.12565_subfield_query_0,subfield,s2_b44fb6bbe799780734c8c0362951d8f2a1210cf3,unknown,rescued,,9.0,,7.0,
-q_2507.07186_subfield_query_2,subfield,arxiv_2410.05085,in-field,rescued,,18.0,,16.0,
-q_2508.17573_subfield_query_1,subfield,oa_W1991015565,unknown,rescued,,6.0,,4.0,
-q_2510.13903_subfield_query_3,subfield,oa_W2004618348,unknown,rescued,,2.0,,2.0,
-q_2510.21834_subfield_query_3,subfield,arxiv_2402.01618,cross-field,rescued,,12.0,,10.0,
-q_2603.15949_core_query_0,core,s2_6c0ae50f2590583491b490a2315c47d0e9b689cc,unknown,rescued,,7.0,,12.0,
-q_2607.01208_subfield_query_1,subfield,arxiv_2303.05593,cross-field,rescued,,43.0,,13.0,
+query_id,kind,doc_id,split,group,B,RQ3_4B,C4B,pipeline,judgment,confidence,note,judged_by
+q_2505.16652_subfield_query_0,subfield,arxiv_2403.18715,in-field,lost,7.0,25.0,39.0,28.0,model error,high,Contrastive decoding against visual hallucination in vision-language models is the question's own topic.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2506.03642_subfield_query_2,subfield,arxiv_2412.14166,in-field,lost,14.0,78.0,27.0,41.0,model error,high,Large procedurally synthesized 3D data as a substitute for costly real scans is exactly what the question asks for.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2507.01037_subfield_query_0,subfield,arxiv_2402.00041,cross-field,lost,11.0,34.0,21.0,24.0,model error,medium,Decomposition with pruned local search for large-scale routing matches the question's scalable local-search heuristics.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2509.22830_subfield_query_0,subfield,s2_0ed8da38a5fb60cd5fc70d325a63e6120111756c,unknown,lost,12.0,14.0,54.0,30.0,model error,high,An evaluation of indirect prompt injection against tool-using agents is directly on the question's topic.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2510.21834_subfield_query_2,subfield,arxiv_2105.08855,cross-field,lost,5.0,34.0,18.0,23.0,model error,medium,Decomposing attention to see which part drives the output matches the question's analysis of attention layers.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2603.29301_subfield_query_1,subfield,arxiv_2204.12318,in-field,lost,15.0,,1.0,,model error,medium,The title alone (no abstract in the corpus) names an evaluation metric for synthesized motion; the question asks how to assess motion paths.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2605.11387_core_query_0,core,arxiv_2506.15799,cross-field,lost,13.0,21.0,43.0,31.0,model error,high,RL over a diffusion policy's latent noise is a direct way to fine-tune a pretrained generative policy with RL.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2606.19496_subfield_query_0,subfield,arxiv_2111.09876,cross-field,lost,12.0,67.0,10.0,23.0,model error,medium,Few-shot domain adaptation of a pretrained generator with limited target samples matches the question despite the GAN setting.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2503.07982_subfield_query_0,subfield,arxiv_2409.18961,in-field,"missed, in reach",36.0,11.0,65.0,32.0,model error,high,Unsupervised instance segmentation that groups and merges self-supervised features is the question's setting.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2506.01153_core_query_0,core,arxiv_2505.23884,in-field,"missed, in reach",,26.0,,33.0,model error,medium,Fast weights updated at test time connect visibly to the question's weights-as-state and cheap test-time updates.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2506.15480_subfield_query_0,subfield,arxiv_2410.10796,cross-field,"missed, in reach",,68.0,,34.0,ambiguous label,medium,The question is too terse to name context versus parametric knowledge; the link is real but needs the rationale to see.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2509.23098_subfield_query_1,subfield,arxiv_2304.05653,in-field,"missed, in reach",,86.0,,55.0,model error,medium,A training-free fix for CLIP's poor spatial localization addresses the question's problem of recovering spatial cues from VLM features.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2602.12063_core_query_0,core,arxiv_2511.14759,cross-field,"missed, in reach",,38.0,,37.0,model error,high,Real-world RL post-training of a VLA is the question's exact setting.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2603.00873_core_query_0,core,arxiv_2409.12959,cross-field,"missed, in reach",54.0,67.0,6.0,27.0,model error,high,A benchmark for multimodal models as search engines is the direct precursor the question extends to long-horizon search.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2603.05425_core_query_0,core,arxiv_2511.16624,in-field,"missed, in reach",,20.0,,48.0,model error,medium,A pretrained single-image 3D generator that handles occlusion is the kind of backbone the question asks to extend.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2607.01584_subfield_query_2,subfield,arxiv_2305.17926,cross-field,"missed, in reach",47.0,11.0,68.0,28.0,model error,high,Systematic bias of LLM judges is exactly the question's trust-in-the-judge topic.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2502.01481_subfield_query_2,subfield,arxiv_2303.13506,in-field,"missed, out of reach",,,,,ambiguous label,medium,The abstract is about scaling laws; that it introduced the sparse parity toy task the question names takes background knowledge.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2505.09666_subfield_query_1,subfield,arxiv_2205.10782,in-field,"missed, out of reach",,,,,ambiguous label,medium,Inferring instructions from examples is a precursor of LM prompt search but the abstract is not about refining prompts.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2507.20409_subfield_query_0,subfield,arxiv_2210.02406,in-field,"missed, out of reach",,,,,model error,medium,Decomposed prompting is a canonical case of the imposed compositional reasoning structure the question cites as prior work.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2509.11106_core_query_0,core,arxiv_2402.14992,in-field,"missed, out of reach",,,,,model error,medium,Cutting benchmark cost with a few curated examples is visible; the psychometric link (IRT) is not stated in the abstract.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2510.00526_subfield_query_2,subfield,arxiv_2106.03831,cross-field,"missed, out of reach",,,,,ambiguous label,medium,"The overlap is only that both treat maximum likelihood; the abstract is about causal confounders, not when NLL suits fine-tuning.","Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2510.00526_subfield_query_2,subfield,arxiv_2010.07344,cross-field,"missed, out of reach",,,,,ambiguous label,medium,Softmax temperature and training dynamics relate to the NLL question only through the general theory of cross-entropy.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2510.00526_subfield_query_3,subfield,arxiv_2205.10279,cross-field,"missed, out of reach",,,,,ambiguous label,medium,Letting pretrained knowledge reshape the downstream loss is a conceptual link that the question's LLM framing does not make visible.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2605.07769_core_query_0,core,arxiv_2506.09038,cross-field,"missed, out of reach",,,,,ambiguous label,medium,"Failing to abstain is related to agents acting when no action is needed, but the question never names abstention.","Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2504.06219_subfield_query_2,subfield,arxiv_2412.11302,in-field,promoted,78.0,21.0,22.0,19.0,model error,high,A metric for training-data extraction risk is the memorization measurement the question builds on.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2504.10143_subfield_query_2,subfield,arxiv_1907.02893,cross-field,promoted,55.0,1.0,1.0,1.0,model error,high,Invariant Risk Minimization is the canonical invariant-feature approach the question's first sentence describes.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2510.02263_subfield_query_0,subfield,arxiv_2504.15466,in-field,promoted,28.0,38.0,12.0,19.0,model error,high,Coordinating serial and parallel inference to avoid redundant sampling is the question's compute-allocation problem.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2510.04234_subfield_query_2,subfield,arxiv_2211.15657,cross-field,promoted,27.0,37.0,5.0,12.0,model error,high,Diffusion models as conditional trajectory generators for decision making is the question's premise.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2512.20770_subfield_query_3,subfield,arxiv_2404.15506,in-field,promoted,64.0,35.0,3.0,14.0,model error,high,A zero-shot metric depth foundation model is exactly what the question asks to test on aerial views.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2604.04932_core_query_0,core,arxiv_2503.00258,in-field,promoted,80.0,16.0,22.0,14.0,model error,high,Detecting levels of AI involvement by separating content from expression is the question's collaborative-text detection problem.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2604.17654_subfield_query_3,subfield,arxiv_2412.15287,cross-field,promoted,35.0,28.0,7.0,12.0,model error,high,Fine-tuning for best-of-N so the model keeps diverse responses is the question's goal of scaling with more samples.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2605.30329_subfield_query_1,subfield,arxiv_2506.20803,cross-field,promoted,32.0,15.0,10.0,13.0,model error,medium,Judging research ideas before and after execution addresses the question's assessment of proposals without results.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2501.01540_subfield_query_2,subfield,arxiv_2410.06238,in-field,rescued,,24.0,,13.0,model error,medium,Measuring and improving LLM in-context exploration matches the question's exploration through interaction.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2505.12565_subfield_query_0,subfield,s2_b44fb6bbe799780734c8c0362951d8f2a1210cf3,unknown,rescued,,9.0,,7.0,model error,high,This is the automated block-chemistry platform the question's first sentence describes.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2507.07186_subfield_query_2,subfield,arxiv_2410.05085,in-field,rescued,,18.0,,16.0,model error,medium,Showing that training seeds change model explanations is the training-noise effect the question wants to separate out.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2508.17573_subfield_query_1,subfield,oa_W1991015565,unknown,rescued,,6.0,,4.0,model error,high,The classic study of people applying social rules to computers is the foundational HCI theory the question cites.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2510.13903_subfield_query_3,subfield,oa_W2004618348,unknown,rescued,,2.0,,2.0,model error,high,The question names parallel random access machines and this paper introduces them.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2510.21834_subfield_query_3,subfield,arxiv_2402.01618,cross-field,rescued,,12.0,,10.0,model error,high,Steering an LLM by adding vectors to hidden activations is the intervention the question adapts.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2603.15949_core_query_0,core,s2_6c0ae50f2590583491b490a2315c47d0e9b689cc,unknown,rescued,,7.0,,12.0,model error,high,A pragmatics study of how Bengali pronouns encode social status fits the question's sociopragmatics of Bangla.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"
+q_2607.01208_subfield_query_1,subfield,arxiv_2303.05593,cross-field,rescued,,43.0,,13.0,model error,medium,Covertly passing hidden behavior to a student through distillation on unlabeled data matches the question's covert trait transfer.,"Claude Opus 5.5 (delegated by the author, Dec 3); not a human judgment"

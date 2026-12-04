@@ -1,5 +1,3 @@
-<!-- Draft written Dec 3, 2026 from the repository's result files; to be edited by the author. -->
-
 # Project INSIGHT: Learning to Retrieve Research Inspiration Beyond Semantic Similarity
 
 **Anuraag Tripathy** · CMSC673 Machine Learning Capstone · Final report, December 2026
@@ -157,7 +155,8 @@ fold on the other four folds only.
 to 20 found; 21 to 100 on the shortlist but too low, which a reranker can fix; beyond 100, which only retrieval can fix),
 marked cross-field when its arXiv primary category differs from the source paper's, and its author rationale is labeled
 with the benchmark's inspiration types (eight defined types plus "other") by Claude Opus 5.5 with a fixed prompt and
-strict JSON parsing; 100 units were labeled a second time to measure consistency.
+strict JSON parsing; 100 units were labeled a second time to measure consistency, and 50 were checked blind
+(Section 3.3).
 
 ### 2.4 What was accomplished
 
@@ -220,7 +219,11 @@ margin is close to the 0.03 limit, and stemming was turned off after the stemmed
   lowest type) and papers whose *limitation* the project addresses most often (0.766): a paper whose limitation a project
   fixes usually works on the same problem, so it reads as similar, while a paper that lends a method is often about
   something else. The second labeling agreed with the first on the first-listed type for 81% of 100 units (Cohen's kappa
-  0.64 to 0.86 per type); this measures consistency, not correctness, and the 50-unit hand-check is pending (Section 7).
+  0.64 to 0.86 per type); this measures consistency, not correctness. In a blind check of 50 units (labeled without
+  seeing the LLM's labels, then compared), the LLM's label set was acceptable as is for 45, partly right for 3 and wrong
+  for 2, with the same first type for 88%. The repeated error is a missing *evidence* type when the author explains why
+  they expected the idea to work, so evidence may be undercounted somewhat. The author delegated this check to Claude
+  Opus 5.5, the labeler's own model family, so it is not a human check (Section 4).
 
 ![Credited papers by rank bin under B and the pipeline](results/figures/coverage_bins.png)
 
@@ -296,20 +299,29 @@ margin is close to the 0.03 limit, and stemming was turned off after the stemmed
   Q-learning* sits at rank 17. For the narrower subfield question about bootstrapping early training with prior
   policies, the same credited paper is at B rank 18 and pipeline rank 1: the connection is findable when the question
   names the mechanism, not when it names the field.
-- 40 seeded credited pairs (`results/error_analysis_sample.csv`) are to be judged as model error, ambiguous label or
-  hindsight (pending, Section 4).
+- **What kind of misses remain.** 40 seeded credited pairs, 8 per group (`results/error_analysis_sample.csv`), were
+  judged from the question, the abstract and the rationale: 33 are model errors (the link is visible in the text), 7
+  ambiguous labels (real but not visible) and none hindsight. The ambiguous ones are concentrated beyond the pipeline's
+  top 100 (6 of 8 there, 1 of the 32 in the other groups): those credits rest on thin overlaps, such as a shared theory
+  of maximum likelihood or knowing which paper introduced a toy task, so part of what is left may be out of reach for
+  any retriever that reads only the text. The 8 pairs the pipeline lost are visible links B had found, so they are real
+  pipeline errors. The judgments were delegated to Claude Opus 5.5, and 8 pairs per group give directions, not
+  estimates.
 
 ### 3.8 Takeaways
 
 1. Similarity search fails first on **coverage**: for core questions, more credited papers never reach the top 100 than
-   reach it but rank too low, and cross-field papers are missed more often.
+   reach it but rank too low, and cross-field papers (by arXiv category) are missed more often.
 2. A reranker **can learn** the authors' distinction between credited and rejected papers, but that skill does not
    transfer to ranking a shortlist, where unlabeled papers outnumber rejected ones about 13 to 1 (core) and 19 to 1
    (subfield) and training makes credited papers lose to them.
 3. The labels are most useful for training the **retriever**: the trained 4B retriever widens coverage, mostly for
    cross-field papers, and with an untrained 4B reranker fused on top it gives the best result, +0.105 Recall@20 over B
-   on both question types.
-4. The labels are authors' hindsight, so the most these results show is agreement with authors, not a model that
+   on both question types. These conditions were added after the planned ones stayed below B, so this result is
+   exploratory and needs a fresh benchmark to confirm.
+4. What is left beyond the top 100 is partly not findable from the text: in a small judged sample, most such credits
+   rest on links the question and abstract do not show, while the pairs a system found or dropped had visible links.
+5. The labels are authors' hindsight, so the most these results show is agreement with authors, not a model that
    predicts which ideas will matter.
 
 ---
@@ -333,10 +345,13 @@ margin is close to the 0.03 limit, and stemming was turned off after the stemmed
 - **Inspiration-type labels** were made by Claude Opus 5.5 run through Claude Code subagents rather than the API (no API
   key was available); the prompt and parser are the ones in `src/insight/inspiration_types.py`. The proposal's "nine
   types" are eight defined types plus our "other".
+- **Label checks done by Claude, not by hand.** The plan had the author hand-check 50 type labels and judge the
+  error-analysis sample. The author delegated both to Claude Opus 5.5 (a blind relabeling compared with the LLM's
+  labels, and one judgment per pair with a confidence and a note); the files say who checked, and both stay open for
+  the author's review.
 - **Not done:** the stretch goals (pretraining on RATIO, a TASTE transfer test, full fine-tuning of the 0.6B reranker,
-  LoRA on the 4B reranker); the 50-unit hand-check of the type labels and the judgments on the 40-pair error-analysis
-  sample (both prepared, waiting on the author); and publishing the LoRA adapters (the release script is ready,
-  `scripts/release_adapters.py`).
+  LoRA on the 4B reranker), and publishing the LoRA adapters on the Hugging Face Hub (staged with model cards by
+  `scripts/release_adapters.py`, waiting on a Hub login).
 
 ---
 
@@ -365,7 +380,8 @@ data/, outputs/  gitignored: the dataset and large artifacts (vectors, adapters,
 - **Statistics tables** with paired-bootstrap intervals and Holm-corrected p values (`results/stats_*.csv`).
 - **RQ1 diagnostic data:** credited-paper ranks with bins and fields (`results/rq1_credited_ranks_*.csv`), 1,348
   inspiration-type labels and their reliability (`results/inspiration_types*.csv`), recall by type
-  (`results/rq1_recall_by_type.csv`), and the hand-check sample (`results/handcheck_50.csv`).
+  (`results/rq1_recall_by_type.csv`), the 50-unit label check (`results/handcheck_50.csv`) and the judged
+  error-analysis sample (`results/error_analysis_sample.csv`).
 - **Trained models:** LoRA adapters for D, E, D_core and RQ3_4B per fold (in `outputs/`, with a staging and release
   script for the Hugging Face Hub).
 - **Analysis notebooks** 01 to 10 and the final figures (`results/figures/`).
@@ -398,7 +414,8 @@ data/, outputs/  gitignored: the dataset and large artifacts (vectors, adapters,
   leakage path; the strict-date-filter and source-paper checks move every comparison by at most 0.005; memorization and
   pre/post-release checks (Section 3.6).
 - **Label validation.** A second, independent labeling of 100 rationales measures consistency (81% agreement on the first
-  type). Correctness rests on the author's 50-unit hand-check, which is pending.
+  type). A blind check of 50 units accepted 45 label sets as they stand, 3 in part and rejected 2 (Section 3.3). Both passes
+  are by the labeler's own model family, so a human check of correctness is still the open item.
 
 ---
 
