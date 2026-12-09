@@ -27,7 +27,7 @@ from insight import data, folds, rerank
 SCRIPTS_DIR = data.ROOT / "scripts"
 RESULTS = data.ROOT / "results"
 SCRIPTS = sorted(p.stem for p in SCRIPTS_DIR.glob("*.py"))
-# Scripts with an argument parser. The other three take no arguments and write results/ or data/
+# Scripts with an argument parser. The other four take no arguments and write results/ or data/
 # as soon as main() runs, so they are not called here.
 CLI_SCRIPTS = ["encode_corpus", "label_inspiration_types", "make_folds", "release_adapters", "run_bm25",
                "run_rerank", "train_rerankers", "train_retrievers"]
@@ -65,7 +65,7 @@ def committed(name: str):
 # ---------- every script ----------
 
 def test_every_script_is_covered():
-    assert set(SCRIPTS) == set(CLI_SCRIPTS) | {"download_data", "fuse_runs", "retie_runs"}
+    assert set(SCRIPTS) == set(CLI_SCRIPTS) | {"download_data", "fuse_runs", "retie_runs", "robustness_checks"}
 
 
 @pytest.mark.parametrize("name", SCRIPTS)
@@ -263,6 +263,52 @@ class TestFuseRuns:
         assert sorted(per_fold.tag.unique()) == sorted(load("fuse_runs").FUSED)
         assert (per_fold.groupby("tag").size() == 5).all()
         assert per_fold.weight.astype(float).between(0, 1).all()
+
+
+# ---------- robustness_checks.py ----------
+
+class TestRobustnessChecks:
+    """scripts/robustness_checks.py: per-fold and per-project consistency, split-half selection check."""
+
+    def test_per_fold_means_and_drops_nan(self):
+        rc = load("robustness_checks")
+        a = pd.Series([0.0, 0.5, 0.2, float("nan")], index=list("wxyz"))
+        b = pd.Series([1.0, 0.5, 0.0, 1.0], index=list("wxyz"))
+        fold_of = pd.Series([0, 0, 1, 1], index=list("wxyz"))
+        f = rc.per_fold(a, b, fold_of)
+        assert f.loc[0] == pytest.approx(0.5) and f.loc[1] == pytest.approx(-0.2)  # z is NaN, dropped
+
+    def test_sign_test_matches_hand_computation(self):
+        rc = load("robustness_checks")
+        assert rc.sign_test(9, 1) == pytest.approx(2 * (1 + 10) / 1024)  # P(X <= 1), X ~ Bin(10, 1/2), doubled
+        assert rc.sign_test(5, 5) == 1.0 and rc.sign_test(0, 0) == 1.0
+
+    def test_per_project_averages_questions_of_a_project(self):
+        rc = load("robustness_checks")
+        a = pd.Series([0.0, 0.0, 0.5, 0.3], index=list("wxyz"))
+        b = pd.Series([1.0, -0.5, 0.5, 0.1], index=list("wxyz"))  # p1: mean +0.25, p2: tie, p3: worse
+        proj = pd.Series(["p1", "p1", "p2", "p3"], index=list("wxyz"))
+        assert rc.per_project(a, b, proj) == {"better": 1, "worse": 1, "tied": 1, "p_sign": 1.0}
+
+    def test_split_half_picks_the_clearly_best_candidate_and_keeps_its_gain(self):
+        rc = load("robustness_checks")
+        rng = __import__("numpy").random.default_rng(1)
+        n = 60  # one core question per project
+        idx = [f"q{i}" for i in range(n)]
+        base = rng.uniform(0, 0.5, n)
+        scores = pd.DataFrame({"B": base, "good": base + 0.3, "noise": base + rng.normal(0, 0.05, n)}, index=idx)
+        core = pd.Series(True, index=idx)
+        proj = pd.Series([f"p{i}" for i in range(n)], index=idx)
+        sel = rc.split_half_selection(scores, "B", ["good", "noise"], core, proj, n_splits=50)
+        assert (sel.chosen == "good").all()
+        assert sel.gain_other_half.to_numpy() == pytest.approx(0.3)
+
+    def test_committed_tables_agree_with_the_comparisons_file(self):
+        comp = pd.read_csv(committed("stats_comparisons.csv"))
+        folds_t = pd.read_csv(committed("stats_robustness_folds.csv"))
+        for r in folds_t.itertuples():
+            c = comp[(comp.a == r.a) & (comp.b == r.b) & (comp.metric == r.metric) & (comp.kind == r.kind)]
+            assert len(c) == 1 and c["diff"].iloc[0] == pytest.approx(r.pooled_diff, abs=1e-9)
 
 
 # ---------- train_rerankers.py (conditions D, E, D_core) ----------

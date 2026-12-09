@@ -168,7 +168,7 @@ strict JSON parsing; 100 units were labeled a second time to measure consistency
 - RQ1: coverage, rank bins, the cross-field split and recall by inspiration type, with 1,348 labeled rationales.
 - Paired-bootstrap intervals with Holm correction for every comparison; memorization, pre/post model-release,
   strict-date-filter and source-paper sensitivity checks; an error-analysis notebook.
-- GPU runs on the UMIACS class cluster (A40, RTX A5000 and A4000 cards); 205 unit tests; ten executed notebooks.
+- GPU runs on the UMIACS class cluster (A40, RTX A5000 and A4000 cards); 211 unit tests; ten executed notebooks.
 
 ---
 
@@ -288,6 +288,17 @@ margin is close to the 0.03 limit, and stemming was turned off after the stemmed
   the same size; neither group's gain is clearly larger, and this only tests the source papers' dates.
 - **Sensitivity.** A strict date filter and removing each question's own source paper from the candidates move every
   headline comparison by at most 0.005 (`notebooks/08_results_tables.ipynb`).
+- **Consistency across folds and projects** (`scripts/robustness_checks.py`). The pipeline beats B on Recall@20 in all 5
+  test folds for both question types (core fold gains +0.089 to +0.128). It is better on 64 projects' core questions and
+  worse on 13 (130 tied), and better on 155 projects' subfield questions and worse on 36 (exact sign test, both
+  p < 0.001). C to D pairwise accuracy rises, and C to D Recall@20 falls, in all 5 folds. The weakest of these is the
+  trained 4B retriever's subfield Recall@100 gain, positive in 4 of 5 folds (one fold -0.0003).
+- **Selection.** The pipeline was picked after its results were seen. In 2,000 random half splits of the projects, the
+  condition with the best core Recall@20 on one half (out of all 17 non-baseline conditions) was the pipeline in 92.8%
+  of splits, and its gain over B on the other half, which played no part in the choice, averaged +0.101 (2.5th to 97.5th
+  percentile of splits +0.061 to +0.138), against +0.106 on the half that chose it. Choosing after seeing the results
+  inflates the gain by about 0.005, so it is not what produces the result. The splits reuse the same 207 projects, so
+  this does not replace a fresh benchmark.
 
 ### 3.7 Error analysis and failure cases (`notebooks/09_error_analysis.ipynb`)
 
@@ -393,7 +404,7 @@ data/, outputs/  gitignored: the dataset and large artifacts (vectors, adapters,
 
 ## 7. Testing and validation
 
-- **Unit tests.** 205 tests in 13 files (`uv run pytest`): one file per module in `src/insight/` and
+- **Unit tests.** 211 tests in 13 files (`uv run pytest`): one file per module in `src/insight/` and
   `tests/test_scripts.py` for the scripts. They use toy data and fakes, so the suite runs on a laptop in about a minute;
   tests that need the full dataset or model weights skip themselves when those are absent (as in CI). Highlights:
   - metrics match hand-computed cases and the `ranx` library to 1e-6, including ties and questions with no credited

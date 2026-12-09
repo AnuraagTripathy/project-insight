@@ -86,6 +86,7 @@ Steps marked GPU need one; everything else runs on a laptop. Splits are fixed in
 | Reasoning check (GPU) | `uv run python scripts/run_rerank.py --model Qwen/Qwen3-4B --depth 30 --no-pairs --tag Q4B_30`; with thinking, split over 4 GPUs: `... --think --shard k/4 --tag Q4B_think30` for k = 0..3, then `uv run python scripts/run_rerank.py --tag Q4B_think30 --combine 4` | `run_Q4B_*`, `metrics_Q4B_*` |
 | Tie rule for runs written before Nov 28 | `uv run python scripts/retie_runs.py` (no-op on new runs) | rewrites `run_*`, `metrics_*` |
 | Fused conditions | `uv run python scripts/fuse_runs.py` | `run_Fuse_*`, `metrics_Fuse_*`, `fusion_weights.csv` |
+| Robustness checks (per fold, per project, split-half selection) | `uv run python scripts/robustness_checks.py` | `stats_robustness_*.csv` |
 | RQ1 inspiration types (LLM labels) | with an API key: `uv sync --group llm && uv run python scripts/label_inspiration_types.py`; without one (how the committed labels were made): `--export-batches 8`, label the batches with an external model, then `--import-replies` | `inspiration_types.csv` |
 | Analysis | execute the notebooks in order (below), e.g. `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/08_results_tables.ipynb` | `stats_*.csv`, figures |
 | Release adapters | `uv run python scripts/release_adapters.py` stages 20 repos in `outputs/release/`; add `--push --namespace <hf-user>` (needs `HF_TOKEN`; private unless `--public`) | Hugging Face Hub |
