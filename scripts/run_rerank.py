@@ -9,7 +9,7 @@ Steps:
 4. Write results/metrics_<tag>.csv (one row per question: recall@5/20/100, ndcg@20, mrr,
    pairwise accuracy) and print core and subfield means next to the shortlist's own metrics.
 
-Full run (H100): uv run python scripts/run_rerank.py --config configs/C.yaml
+Full run (GPU): uv run python scripts/run_rerank.py --config configs/C.yaml
 CPU smoke test:  uv run python scripts/run_rerank.py --shortlist results/run_A.parquet \
                      --dtype float32 --query-limit 2 --depth 10 --tag smoke --out-dir outputs/smoke
 

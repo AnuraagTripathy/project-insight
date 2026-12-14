@@ -12,7 +12,7 @@ Three steps:
    beyond 100 (only better retrieval can fix it).
 3. `add_fields`: in-field vs cross-field. A credited paper is cross-field when its field differs
    from the source paper's field (`queries.paper_domain`). How a corpus category becomes a field
-   is set by `FieldConfig` (decision log, Nov 4, NEEDS REVIEW).
+   is set by `FieldConfig` (decision log, Nov 4).
 
 Recall by group (`recall_by_group`) is per question: among the credited papers of one question
 that fall in a group, the share ranked in the top k; then averaged over questions that have at
@@ -42,8 +42,7 @@ BIN_LABELS = ("1 to 20", "21 to 100", "beyond 100")
 @dataclass
 class FieldConfig:
     """How a corpus category becomes a coarse field for the in-field vs cross-field split. Filled
-    from the `fields` section of configs/rq1.yaml (notebooks 04 and 09; decision log, Nov 4,
-    NEEDS REVIEW).
+    from the `fields` section of configs/rq1.yaml (notebooks 04 and 09; decision log, Nov 4).
 
     Fields:
     - level: "primary" (the full arXiv primary category, cs.LG) or "archive" (the part before the

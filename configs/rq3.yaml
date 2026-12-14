@@ -61,5 +61,5 @@ tag: rq3
 work_dir: outputs/rq3
 # Keep each fold's corpus vectors so --resume can redo the search without re-encoding.
 keep_corpus_emb: true
-# Printed side by side with RQ3 when present (H100 queue item 1, and the optional frozen 0.6B control).
+# Printed side by side with RQ3 when present (B, and the optional frozen 0.6B control).
 baselines: [results/metrics_B.csv, results/metrics_B06.csv]

@@ -12,7 +12,7 @@ held-out score per question. When all folds are done the script writes
 results/run_<tag>.parquet, pairs_<tag>.parquet, metrics_<tag>.csv and train_history_<tag>.csv,
 and prints core and subfield means.
 
-Full run (H100): uv run python scripts/train_rerankers.py --config configs/D.yaml
+Full run (GPU): uv run python scripts/train_rerankers.py --config configs/D.yaml
     (configs/E.yaml for mined negatives, configs/D_core.yaml for the core-only ablation)
 Resume after an interruption: add --resume (finished folds are reused; a fold whose adapter
 exists but whose held-out scores do not, for example because the shortlist was missing, is
@@ -111,7 +111,7 @@ def main():
     shortlist = pd.read_parquet(sl_path) if sl_path.exists() else None
     if shortlist is None and tcfg.mine_ranks is not None:
         raise SystemExit(f"{sl_path} not found: condition {tag} mines negatives from the shortlist, so it "
-                         f"cannot train without it (H100 queue item 1 writes it)")
+                         f"cannot train without it (scripts/encode_corpus.py writes it)")
     if shortlist is None:
         print(f"WARNING: {sl_path} not found: training and labeled-pair scores only, no reranked run. "
               f"Rerun with --resume once it exists to rescore from the saved adapters.")

@@ -8,7 +8,7 @@ Steps:
    conditions C, D and E rescore, and results/metrics_<tag>.csv (one row per question), then
    print core and subfield means and the reproduction gate (full corpus only).
 
-Full run (H100): uv run python scripts/encode_corpus.py --config configs/B.yaml
+Full run (GPU): uv run python scripts/encode_corpus.py --config configs/B.yaml
 CPU smoke test:  uv run python scripts/encode_corpus.py --model Qwen/Qwen3-Embedding-0.6B \
                      --dtype float32 --limit 1000 --query-limit 20 --tag smoke --out-dir outputs/smoke
 Re-run only the search from saved vectors: add --reuse.

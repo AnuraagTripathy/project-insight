@@ -18,6 +18,6 @@ rerank:
   # Shortlist papers rescored per question, and reranked papers written per question.
   depth: 100
   top_k: 100
-# The shortlist C, D and E rescore (H100 queue item 1 writes it).
+# The shortlist C, D and E rescore (scripts/encode_corpus.py writes it).
 shortlist: results/shortlist_B.parquet
 data_config: configs/data.yaml

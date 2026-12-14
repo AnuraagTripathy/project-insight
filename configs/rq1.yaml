@@ -5,7 +5,7 @@ run: results/shortlist_B.parquet
 fallback_run: results/run_A.parquet
 # Rank bins for credited papers: 1 to 20, 21 to 100, beyond 100.
 bin_edges: [20, 100]
-# Category mapping for the cross-field split (decision log, Nov 4, NEEDS REVIEW).
+# Category mapping for the cross-field split (decision log, Nov 4).
 fields:
   # primary: full arXiv primary category (cs.LG vs cs.CV is cross-field), the granularity of
   # the paper's domain tables. archive: only the part before the dot (cs, stat, math, ...).

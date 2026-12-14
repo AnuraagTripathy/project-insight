@@ -114,7 +114,7 @@ class RetrieverTrainConfig:
     # Gradient caching: run the forward/backward in chunks of this many texts with the same loss and
     # gradients as one full batch (grad_cache_step); None = whole batch at once. For 24 GB GPUs.
     grad_cache_chunk: int | None = None
-    autocast: str | None = None  # "bfloat16" on the H100 (weights stay float32); None on CPU
+    autocast: str | None = None  # "bfloat16" on a GPU (weights stay float32); None on CPU
     # Early stopping on validation pool recall
     eval_every: int | None = None  # steps between evaluations; None = once per epoch
     patience: int = 2

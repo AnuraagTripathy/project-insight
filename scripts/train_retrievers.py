@@ -13,7 +13,7 @@ also writes results/shortlist_rq3.parquet (all 894 questions, each from the mode
 trained on it, the input for the reranker), metrics_rq3.csv (one row per question, with its
 fold) and train_history_rq3.csv, and prints core and subfield means next to condition B's.
 
-Full run (H100): uv run python scripts/train_retrievers.py --config configs/rq3.yaml
+Full run (GPU): uv run python scripts/train_retrievers.py --config configs/rq3.yaml
 Resume after an interruption: add --resume (a fold with a saved model is not retrained; a fold
 with saved corpus vectors is not re-encoded).
 CPU smoke test:  uv run python scripts/train_retrievers.py --dtype float32 --fields title \

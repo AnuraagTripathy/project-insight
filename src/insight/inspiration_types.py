@@ -87,7 +87,7 @@ USER_TEMPLATE = (
 @dataclass
 class TypeConfig:
     """Labeling settings, filled from configs/rq1_types.yaml (scripts/label_inspiration_types.py,
-    notebook 05; decision log, Nov 6, NEEDS REVIEW).
+    notebook 05; decision log, Nov 6).
 
     Fields:
     - include_other: offer "other" (the paper's undefined ninth bar, with our wording) as a label.
