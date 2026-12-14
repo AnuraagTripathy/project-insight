@@ -1,0 +1,430 @@
+% Project INSIGHT: final report (CMSC473 Machine Learning Capstone).
+%
+% Build (in this folder):          latexmk -pdf report.tex
+% Figures (from the repo root):    uv run python report/figures.py   (redraws report/figures/*.pdf from results/)
+%
+% Every number comes from a file in results/. The story and the numbers match the final presentation; the three
+% figures redraw slides 8, 10 and 13.
+
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{XCharter}
+\usepackage[scaled=0.9]{helvet}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{graphicx,booktabs,tabularx,array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage[section]{placeins}
+\usepackage[authoryear,round]{natbib}
+\usepackage{microtype}
+\usepackage{multicol}
+\usepackage{needspace}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=navy]{hyperref}
+
+% The slide theme's colors
+\definecolor{navy}{HTML}{1F4E79}
+\definecolor{blue}{HTML}{2E75B6}
+\definecolor{orange}{HTML}{C55A11}
+\definecolor{gray}{HTML}{8C8C8C}
+\definecolor{muted}{HTML}{595959}
+\definecolor{bg2}{HTML}{EEF3F8}
+
+\titleformat{\section}{\sffamily\large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\sffamily\normalsize\bfseries\color{navy}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{12pt}{3pt}
+\titlespacing*{\subsection}{0pt}{9pt}{2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=1.3em}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\up}[1]{\textcolor{navy}{#1}}  % the slide headline that opens a results subsection
+
+\begin{document}
+
+% ================================================================ title
+\begin{center}
+{\sffamily\bfseries\Large\color{navy}Can a model learn which papers inspire research,\\ not just resemble it?\par}
+\vspace{6pt}
+{\sffamily Project INSIGHT: learning to retrieve research inspiration beyond semantic similarity\par}
+\vspace{8pt}
+Anuraag Tripathy\enspace$\cdot$\enspace CMSC473 Machine Learning Capstone\enspace$\cdot$\enspace December 2026\\[2pt]
+{\small Code, results and tests:
+\href{https://github.com/AnuraagTripathy/project-insight}{github.com/AnuraagTripathy/project-insight}}
+\end{center}
+
+\begin{quote}\small
+\textbf{Summary.} Papers are ranked according to their similarity to a query – yet often those which drive new work are not similar. Using ScholarCatalyst \citep{kim2026}, we store for each of 894 queries across 207 projects both sets of papers identified by authors as being inspirational (alongside those similar papers which were discounted). These are then used to train and evaluate a two stage search process for additional projects. A reranker trained on sets of inspired and non-inspired papers successfully learns to recognise the difference between them (pairwise accuracy 0.495 $\rightarrow$ 0.647); however it performs less well than an untrained reranker at prioritising a shortlist (Recall@20 0.344 $\rightarrow$ 0.236) – since it learns to outperform non-inspired papers rather than the (unlabeled) papers which would typically comprise a shortlist. Training a retriever widens coverage – predominantly including papers from different subject areas – and combining this with an untrained 4B reranker boosts Recall@20 performance by +0.105 on both core and subfield queries (core: 0.379 to \textbf{0.484}, [+0.070, +0.141]). Although selected post-hoc (exploratory phase), this approach passes all tested checks for robustness.
+\end{quote}
+
+% ================================================================ 1
+\section{Background and motivation}
+
+Search-based methods find papers most similar to a query. But often papers that inspire researchers are not particularly similar. Of the papers recognised as inspiring by lead authors of 207 recent projects, \textbf{49.5\%} are from disciplines different to those of the project. Further, \textbf{44\%} of papers recognised as inspiring for more specific queries were not cited in the completed project paper. Even the most effective similarity-based retriever only achieves Recall@20 of \textbf{0.39} for core queries – failing to recognise around 6 out of every 10 recognised inspiring papers \citep{kim2026}.
+Importantly, we also note which papers each author \emph{rejected}. This allows us for the first time to understand what makes papers inspiring. Crucially, a reranking method cannot determine which papers are recognised as inspiring (from among those similarly ranked using similarity) without going beyond similarity. For example, an author recognised \emph{Jump-Start Reinforcement Learning} (unrelated to spiking neural networks) as inspiring for a project on reinforcement learning using spiking neural networks. Yet they rejected a paper, \emph{Deep Reinforcement Learning with Spiking Q-learning}, which appeared to be an ideal candidate. To date (October 2026), we have not identified any published models trained using these author recognised labels. Here are three key questions addressed in this work:
+
+\begin{itemize}
+\item \textbf{RQ1.} When does similarity search fail? (Without training.)
+\item \textbf{RQ2.} Can a reranker learn what makes papers inspiring? (Main evaluated scenario.)
+\item \textbf{RQ3.} Can training a retriever improve search scope?
+\end{itemize}
+\textbf{Related work.} The concept that novel insights can be found in non-citing pairs of papers dates back to \citet{swanson1986}. More recently, systems both mine inspiring papers to formulate new hypotheses \citep{wang2024,yangz2025,liu2026} and train retrievers to find inspiring papers based on citation links \citep{garikaparthi2025,yangy2026,sharon2026}. Again, in these approaches, relationships between papers (rather than author recognised relationships) are used to deduce which paper inspired which. Scientific search evaluations assess either topic or author recognised relevance \citep{cohan2020,ajith2024,su2025}. As noted above, here we use conventional approaches including BM25 \citep{robertson2009}, contrastive learning of dense dual-encoders \citep{karpukhin2020,oord2018}, cross-encoder reranking \citep{nogueira2019} (with a pairwise loss function \citep{burges2005}) and Qwen3 models \citep{zhang2025} fine-tuned using LoRA \citep{hu2022}. Note that mined negative examples are not guaranteed to be negative since lack of labelling does not imply negation \citep{qu2021,elkan2008}. Previous work has not assessed whether training a retriever using author recognised data outperforms similarity search for new projects. Nor has it analysed separately when similarity search and search scope both under-perform.
+
+% ================================================================ 2
+\section{Methods and accomplishments}
+All planned conditions and a second round were evaluated on all 894 questions (held out), across the UMIACS class grouping.
+
+\subsection{Data and evaluation}
+ScholarCatalyst contains 190,896 papers (title, abstract, date and category) and 894 questions from 207 projects: 207 core questions (one per project; on average 3.19 papers credited and 10.01 papers rejected) plus 687 further, more specific questions relating to subfields (6.09 and 6.88). There is no training data partition – all figures below are held out:
+\begin{itemize}
+\item \textbf{Folds.} Questions from the same project fall into the same fold. Models are
+trained using 4 folds (with 20\% of their projects held out for use in early stopping) and evaluated on the fifth. Candidate
+papers are those published up to and including the date of the source paper for a question. Only papers explicitly rejected by authors are considered as negative examples.
+\item \textbf{Metrics.} Recall@$K$: proportion of a question’s credited papers that appear in the top $K$ results (averaged across questions). Pairwise
+accuracy: proportion of (credited, rejected) question paper pairs for which the credited paper has a higher score than the
+rejected one (chance level is 0.5). Results for core and subfield questions are given separately.
+\item \textbf{Uncertainty.} Values are 95\% paired bootstrap confidence intervals (based on 10,000 re-samples) across the 207 projects \citep{koehn2004}. All 108
+comparisons are adjusted simultaneously using Holm’s procedure \citep{holm1979}.
+\item \textbf{Reproduction check.} BM25 achieves core Recall@20 of 0.241 (paper: 0.23) and frozen-embedding-based retriever 0.379 (paper: 0.39) – both
+within pre-defined 0.03 margin of error (before any models were trained).
+\end{itemize}
+
+\subsection{The pipeline}
+A \textbf{retriever} (bi-encoder) embeds the question and each paper separately and keeps the top 100 of the whole
+corpus. A \textbf{reranker} (cross-encoder) reads the question and one paper together and rescores only those 100
+(Figure~\ref{fig:pipeline}). The reranker cannot rescue a paper the retriever missed:
+$\text{Recall@20}_{\text{final}} \le \text{Recall@100}_{\text{retriever}}$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=#1,line width=0.7pt,rounded corners=2pt,align=center,font=\sffamily\footnotesize,
+              inner sep=3pt,minimum height=1.2cm},
+  arr/.style={-{Stealth[length=4pt]},color=gray,line width=0.7pt}]
+\node[box=gray,text width=1.5cm] (q) {\textbf{Question}};
+\node[box=blue,fill=bg2,text width=3.7cm,right=0.5cm of q] (r) {\textbf{Retriever (bi-encoder)}\\[2pt]
+  {\color{muted}embeds question and paper separately; searches all 190,896 papers}};
+\node[box=blue,fill=bg2,text width=3.7cm,right=1.0cm of r] (k) {\textbf{Reranker (cross-encoder)}\\[2pt]
+  {\color{muted}reads question and paper together; answers yes or no}};
+\node[box=gray,text width=1.3cm,right=0.5cm of k] (t) {\textbf{Top 20}};
+\draw[arr] (q) -- (r);
+\draw[arr] (r) -- node[above,font=\sffamily\scriptsize\bfseries,color=orange]{top 100} (k);
+\draw[arr] (k) -- (t);
+\node[below=2pt of r,font=\sffamily\footnotesize\bfseries,color=orange] {RQ3 trains this};
+\node[below=2pt of k,font=\sffamily\footnotesize\bfseries,color=orange] {RQ2 trains this};
+\end{tikzpicture}
+\caption{The two-stage search system. Arrows show the order of the stages; the retriever's top 100 is the
+\emph{shortlist} the reranker rescores.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Conditions}
+Each planned condition changes one thing from its neighbour; C vs D is the key comparison, because only training
+differs (Table~\ref{tab:conditions}). The second round was added after C, D and E fell below B, so it is
+exploratory (Section~\ref{sec:trust}).
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.1cm}@{}}
+\toprule
+Name & What it is & Question it answers\\
+\midrule
+A & BM25 keyword search over all papers & The floor\\
+B & Frozen Qwen3-Embedding-4B; its top 100 is the shortlist & Keywords or meaning?\\
+C & Untrained Qwen3-Reranker-0.6B on B's shortlist & Does a second look help?\\
+D & C trained with LoRA on (credited, rejected) pairs & \textbf{Does training on authors' labels help?}\\
+E & D plus unlabeled shortlist papers as weak ``no''s & Does more, noisier data help?\\
+B06, RQ3 & Qwen3-Embedding-0.6B retriever, frozen and trained & Does training widen coverage?\\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Second round}}\\
+C4B & Qwen3-Reranker-4B (untrained), on B's shortlist & Does a bigger reranker help?\\
+RQ3\_4B & Qwen3-Embedding-4B retriever trained with LoRA & Does it widen coverage?\\
+Pipeline & RQ3\_4B's shortlist, reranked by C4B, scores fused & The best system\\
+\bottomrule
+\end{tabularx}
+\caption{The conditions. ``Fused'' keeps both scores: per question,
+$(1-w)\,z(s_{\text{retriever}}) + w\,z(s_{\text{reranker}})$, where $z$ standardizes a score over the shortlist and
+the weight $w$ is selected on the other four folds.}
+\label{tab:conditions}
+\end{table}
+
+\subsection{Models and training}
+\textbf{Reranker score.} Qwen3-Reranker is prompted with an instruction, the question $q$ and a paper $d$, and asked
+to answer `yes' or `no'. With $z_{\text{yes}}$ and $z_{\text{no}}$ its next-token logits, the score is
+$s(q,d) = z_{\text{yes}} - z_{\text{no}}$, the log-odds of `yes'. The instruction asks whether the paper could
+inspire the research, rather than being merely topically related.
+
+\textbf{Reranker training (D, E).} For a positively- and negatively-recognised paper ($p^+$, $p^-$) for the same question, the pairwise logistic loss is
+\[
+\mathcal{L} = -\log \sigma\big(s(q,p^+) - s(q,p^-)\big), \qquad \sigma(x) = \frac{1}{1+e^{-x}},
+\]
+which equals $\ln 2$ when the two scores are equal. As the positive paper gains on the negative one then this value decreases towards zero. Just the LoRA adapter layers are updated. Each pre-trained layer weight $W_0$ receives a low rank adjustment (of rank $r=16$, $\alpha=32$) to give $W=W_0+\frac{\alpha}{r}BA$. There are between 17,333 and 18,010 author pairs per fold. Learning rate is $10^{-4}$. Up to three epochs are used (with early stopping based on validation pairwise accuracy). E appends up to 10 unlabeled shortlisted papers (as ‘no’s) to each question, weighted at 0.3 (about 0.43 as trained).
+
+\textbf{Retriever training (RQ3, RQ3\_4B).} Given $s(q,p)$ as the inner product function for the retriever, the InfoNCE loss for a batch of 32 questions is
+\[
+\mathcal{L}_{\text{InfoNCE}} = -\log \frac{e^{s(q,p^+)/\tau}}{e^{s(q,p^+)/\tau} + \sum_j e^{s(q,p_j^-)/\tau}},
+\qquad \tau = 0.05.
+\]
+A small value of this loss occurs when the recognised positive paper $p^+$, for a given question, scores higher than the negative papers (both those from other questions in the batch, and three author discarded papers for each question). For a given project, papers recognised as positives are excluded from the list of negative papers. RQ3 completely fine-tunes the 0.6B model. RQ3\_4B uses LoRA adapters to train the 4B model. Models for each fold re-encode the data corpus and provide the shortlisted papers for test questions for that fold.
+
+% ================================================================ 3
+\Needspace{8\baselineskip}
+\section{Results and discussion}
+
+\subsection{RQ1: where similarity search fails}
+\up{\textbf{Coverage is the first limit: 42\% of core credited papers never reach the retriever's top 100.}}
+B’s top 100 list captures on average 59.7\% (core) and 69.7\% (subfield) of papers credited for answering a given
+question (or subfield question); pooled over the 661 core credited pairs, 41.6\% never reach it. So no reranker on that shortlist can do better. For core questions, more credited papers are never
+shortlisted than shortlisted too low. For subfield questions, these numbers are roughly equal (see Figure~\ref{fig:bins}).
+
+\begin{figure}[h]
+\centering\includegraphics[width=0.68\textwidth]{figures/rank_bins.pdf}
+\caption{Where the frozen retriever B ranks each credited paper (661 core and 4,184 subfield credited pairs). Navy:
+found in the top 20. Blue: ranks 21 to 100, which a reranker can fix. Orange: beyond 100, which only retrieval can
+fix.}
+\label{fig:bins}
+\end{figure}
+\begin{itemize}
+\item \textbf{Cross-field papers are under-recovered more:} cross-field minus in-field Recall@100 equals $-$0.13 [$-$0.25, $-$0.02] (core)
+and $-$0.08 [$-$0.12, $-$0.04] (subfield). Most ‘cross-field’ paper pairs belong to adjacent arXiv fields – indeed, using
+all of computer science as a single field, only 5.6\% of core paper credit pairs are cross-field.
+\item \textbf{Borrowed techniques are accessed least} (core Recall@100 0.455) and papers where the project addresses a paper’s limitation most (0.766).
+Such papers address the same issue, and hence appear similar.
+\end{itemize}
+\subsection{RQ2: can a reranker learn what makes a paper inspiring?}
+\up{\textbf{Training teaches the reranker the authors' distinction, but the trained reranker ranks the shortlist
+worse.}}
+From C to D, pairwise agreement increases by +0.152 [+0.110, +0.194] (core – from random level 0.495) and
++0.069 [+0.042, +0.096] (subfield) across all 5 folds. And this increase is seen for papers never annotated in
+training (increase +0.137) – so it is not based on rote learning. However, Recall@20 decreases by $-$0.108
+[$-$0.156, $-$0.062] (core – 0.344 $\rightarrow$ 0.236) and $-$0.129 [$-$0.153, $-$0.105] (subfield): D performs at the level of a
+keyword-based search.
+
+\begin{figure}[h]
+\centering\includegraphics[width=0.44\textwidth]{figures/auc.pdf}
+\caption{AUC on core shortlists: the chance that a credited paper outscores a rejected paper (left) or an unlabeled
+paper (right) of the same shortlist. Gray: C, untrained. Orange: D, trained.}
+\label{fig:auc}
+\end{figure}
+
+\textbf{Why.} D learned to rank rejected papers low (rather than unlabeled papers) (see Figure~\ref{fig:auc}). On a real shortlist a
+credited paper faces $\sim$6.9 rejected and 91.2 unlabeled (papers which the author did not assess). Training increases
+credited-rejected comparisons on the shortlist (0.583 $\rightarrow$ 0.640) but decreases those between credited and unlabeled (0.769 $\rightarrow$ 0.674). Unlabelled
+papers then determine the ranked list – 85.1\% of D’s highest ranked papers are unlabeled compared to just 61.7\% for B. Probably
+because rejected papers are those sufficiently similar to be presented to authors. Learning to rank these low causes the model to
+discount similarity (what maintains non-relevant papers at a low rank).
+
+\begin{itemize}
+\item E’s extracted negative examples partially recover from the loss (Recall@20 0.308) whilst maintaining pairwise accuracy (0.642). They still under-perform B (0.379).
+\item Training using both general and subfield questions further aids performance (subfield Recall@20 +0.053 [+0.033, +0.073]).
+\item A larger untrained second-stage reranker (C4B) is the sole single reranker that outperforms B (Recall@20 0.432, +0.054
+[+0.022, +0.087]) (pairwise accuracy 0.553). However allowing a 4B model to ‘think’ before providing responses does not aid
+performance ($-$0.032 [$-$0.058, $-$0.006]).
+\end{itemize}
+
+\subsection{RQ3 and the full pipeline}
+\up{\textbf{Training the 4B retriever widens coverage, mostly for papers from other fields.}}
+From B to RQ3\_4B, Recall@100 improves by +0.055 [+0.022, +0.089] (core) and +0.037 [+0.019, +0.056] (subfield). Both are
+significantly improved (Holm corrected). This improvement also applies to those credited papers not encountered during training
+(+0.052). Furthermore, most of the improvement is cross-field (+0.064) rather than in-field (+0.018). The trained 0.6B
+retriever benefits only on papers seen in training – and it under-performs B (Recall@100 0.542).
+
+\up{\textbf{The best pipeline reaches 0.484 Recall@20 on core questions, +0.105 over the frozen retriever.}}
+With RQ3\_4B’s shortlist re-assessed by C4B and combined scores used, Recall@20 improves by +0.105 [+0.070, +0.141] (core)
+and +0.105 [+0.085, +0.125] (subfield; 0.449 $\rightarrow$ 0.554). nDCG@20 also improves by +0.082 and +0.093
+\citep{jarvelin2002}. However, training a reranker on the (trained) shortlist leads to poorer performance (E: $-$0.159). Author
+supplied labels benefit training of the retriever – not of the reranker (Figure~\ref{fig:forest}, Table~\ref{tab:results}).
+
+\begin{figure}[h]
+\centering\includegraphics[width=0.7\textwidth]{figures/forest.pdf}
+\caption{Recall@20 on core questions (207) for every condition: held-out mean (dot) and 95\% paired-bootstrap
+interval over projects (bar). Dashed line: B. Gray: baselines. Navy: planned rerankers. Blue: second round. Orange:
+the best pipeline.}
+\label{fig:forest}
+\end{figure}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Recall@20} & \multicolumn{2}{c}{Recall@100}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Condition & Core & Subfield & Core & Subfield\\
+\midrule
+A: BM25 & 0.241 [0.203, 0.281] & 0.285 [0.264, 0.307] & 0.417 & 0.488\\
+B: frozen 4B retriever & 0.379 [0.334, 0.425] & 0.449 [0.424, 0.475] & 0.597 & 0.697\\
+C: + 0.6B reranker, untrained & 0.344 [0.298, 0.390] & 0.407 [0.382, 0.432] & 0.597 & 0.697\\
+D: + 0.6B reranker, trained & 0.236 [0.199, 0.273] & 0.279 [0.260, 0.297] & 0.597 & 0.697\\
+E: + mined negatives & 0.308 [0.267, 0.350] & 0.378 [0.354, 0.401] & 0.597 & 0.697\\
+B06: frozen 0.6B retriever & 0.327 [0.284, 0.372] & 0.367 [0.342, 0.392] & 0.529 & 0.597\\
+RQ3: trained 0.6B retriever & 0.340 [0.295, 0.387] & 0.391 [0.366, 0.417] & 0.542 & 0.625\\
+\midrule
+C4B: + 4B reranker, untrained & 0.432 [0.385, 0.480] & 0.481 [0.456, 0.506] & 0.597 & 0.697\\
+B + C4B, scores fused & 0.438 [0.391, 0.486] & 0.513 [0.487, 0.539] & 0.597 & 0.697\\
+RQ3\_4B: trained 4B retriever & 0.439 [0.393, 0.484] & 0.496 [0.471, 0.522] & 0.652 & 0.734\\
+\textbf{Pipeline: RQ3\_4B + C4B, fused} & \textbf{0.484 [0.436, 0.531]} & \textbf{0.554 [0.529, 0.579]} & 0.652 &
+0.734\\
+\bottomrule
+\end{tabular*}
+\caption{Every condition, held out, with 95\% paired-bootstrap intervals over projects. Rerankers keep their
+shortlist's Recall@100. Below the line: the second round.}
+\label{tab:results}
+\end{table}
+
+\subsection{Can the best result be trusted?}\label{sec:trust}
+\up{\textbf{The gain holds in every fold, on unseen papers, and after accounting for how the pipeline was chosen.}}
+Of greatest concern is chance – where the ‘best’ of 17 systems was selected (and then evaluated) in a random selection of half of the projects (repeated 2000 times – see Table~\ref{tab:trust}). Selection based on observing outcomes only increases the benefit by $\sim$0.005. As the two halves share the same set of 207 projects, a new independent assessment should re-validate the findings. However, variability between seeds (only one training iteration per fold) was not assessed.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+Check & Pipeline vs B (core Recall@20 unless noted)\\
+\midrule
+Each of the 5 test folds & Above B in all 5, for both question types (core gains +0.089 to +0.128)\\
+Per project & Better on 64, worse on 13, tied on 130 (core); 155 vs 36 (subfield); sign test p $<$ 0.001\\
+Chosen after seeing results & Held-out gain +0.101 vs +0.106 on the half that chose it; pipeline picked in 92.8\%
+of splits\\
+Credited papers never seen in training & +0.091 [+0.056, +0.129]\\
+Fusion weight not tuned ($w = 0.5$) & 0.480 vs 0.484 tuned\\
+108 comparisons & Holm-adjusted p = 0.022, the smallest the test allows\\
+Strict date filter; source paper removed & Every headline comparison moves by at most 0.005\\
+\bottomrule
+\end{tabularx}
+\caption{Checks of the headline result.}
+\label{tab:trust}
+\end{table}
+
+\FloatBarrier
+\subsection{Failure cases}
+Compared to B, the pipeline finds 90 new core-credited pairs and discards 20. However, 36.0\% of core-credited
+pairs continue to lie outside the pipeline's top 100 ranked pairs. As illustrated by our benchmarking example, it can
+be difficult to locate relevant work. For instance, for the core ‘spiking network’ question, \emph{Jump-Start
+Reinforcement Learning} lies outside the top 100 of all systems (while the discarded similar work is ranked
+17th); and for a more specific question relating to using previous policies to initialise early learning, the same paper
+achieves rank 1. Links can be identified when questions specify a particular method rather than topic. Of a selected
+set of 40 credited pairs (8 from each of 5 categories), 33 had identifiable links both in the question and abstract.
+Seven pairs were deemed to have unclear links. Of the 8 pairs outside the pipeline's top 100, 6 had unclear links
+(compared to just 1 of the remaining 32 pairs). Some of the remaining work may therefore not be locatable simply from examining text.
+
+\subsection{Conclusions}
+\up{\textbf{Author labels help most when they train the retriever, not the reranker.}}
+\begin{enumerate}
+  \item \textbf{Coverage first:} 42\% of core credited papers never reach the retriever's top 100.
+  \item \textbf{Learnable, but not for ranking:} a reranker learns credited vs rejected (0.495 $\rightarrow$ 0.647)
+  yet ranks unlabeled look-alikes worse.
+  \item \textbf{Train the retriever:} with an untrained 4B reranker fused on top, Recall@20 0.379 $\rightarrow$ 0.484
+  (exploratory; holds in every check).
+  \item \textbf{What is left is partly not visible in the text.}
+\end{enumerate}
+The labels are authors' hindsight, so these results show agreement with authors, not a model that predicts which
+ideas will matter.
+
+% ================================================================ 4
+\section{Changes to goals}
+\begin{itemize}
+\item \textbf{RQ3 became required:} RQ3 was made mandatory (first item on the list to be removed), and completed.
+\item \textbf{A second round:} After the originally intended rerankers dropped below B, a further set of steps (C4B, RQ3\_4B, fusion, and reasoning check)
+were added. The originally intended final system (E, which was on RQ3’s shortlist) also drops below RQ3 (0.261 vs 0.340).
+\item \textbf{Compute:} UMIACS class (A40, A5000, A4000) GPUs took over from the originally intended H100.
+\item \textbf{Condition E as trained:} it produced mined pairs with effective weights of $\sim$0.43 (rather than 0.3 – a normalisation issue,
+fixed in the code on Nov 28th; E was not retrained). Either way, E does not meet or exceed B.
+\item \textbf{Tuning:} Hyperparameters were set to original default values. One seed was used for each fold. BM25 stemming was disabled following
+an unsuccessful attempt to re-produce results using stemmed data (0.274).
+\item \textbf{Not done:} Achieving pre-training on RATIO, carrying out a TASTE transfer evaluation, fully fine-tuning the 0.6B reranker and applying
+LoRA to the 4B reranker.
+\end{itemize}
+
+% ================================================================ 5
+\section{Project structure}
+The documentation (\texttt{README.md}) contains the installation instructions, how to download data, and the code for generating each analysis. The library (comprising 12 components – data and date processing, folding, metrics, BM25 and dense retrieval, reranking, training of rerankers and retrievers, score combination, statistics, RQ1 analysis and labelling of ‘inspiration’ types) is stored in \texttt{src/insight/}. Each experiment has its own start point (\texttt{scripts/}). For each experimental condition there is one YAML file (\texttt{configs/}) which defines it. Ten analyses were carried out (\texttt{notebooks/}). Unit tests are stored (\texttt{tests/}). All
+outputs generated (\texttt{results/}) are also stored. This document (\texttt{report/}) and \texttt{figures.py} (which uses data from \texttt{results/}) are also stored.
+
+% ================================================================ 6
+\section{Deliverables}
+\begin{itemize}
+\item The pipeline code (\texttt{src/insight/}, \texttt{scripts/}, \texttt{configs/}), along with unit tests and continuous integration.
+\item Ranked question results for all conditions together with associated metrics. And all statistics (\texttt{results/}).
+\item RQ1 analysis – paper attribution rankings, and 1,348 ‘inspiration’ type labels (with validation).
+\item 20 LoRA models (one for each trained experiment condition and fold) together with model descriptions. Available on request.
+\item Ten analysis Jupyter Notebooks. Plus the README document containing detailed instructions to reproduce the work.
+\end{itemize}
+
+% ================================================================ 7
+\section{Testing and validation}\label{sec:tests}
+\begin{itemize}
+\item \textbf{Unit tests:} 215 tests (one per component, plus scripts and this document’s figures) execute in around one minute
+and automatically on each code commit. They verify, amongst other things, that metrics match \texttt{ranx} to within $10^{-6}$,
+that no project appears in two folds, and that test labels are never used during training. They also verify that
+the pairwise loss returns $\ln 2$ when there is a draw. Finally, they confirm that all numbers on figures in this document match precisely those in \texttt{results/}.
+\item \textbf{Reproduction check:} A and B both agree to within 0.03 of the reported Recall@20 measure – verified using a test.
+\item \textbf{Results:} Each metric file re-calculates results from scratch. Three separate checks identified no instances of
+data leakage. And the various verification analyses detailed in Table~\ref{tab:trust}.
+\item \textbf{Labels:} A second round of labelling 100 ‘rationales’ matched the original labelling on the first type in 81\% of cases. And an
+anonymous check recognised 45 (of 50) sets of labels as acceptable as they are. Again, both labellings were performed using the labeler’s own models – thus a manual verification remains possible.
+\end{itemize}
+
+% ================================================================ references
+\Needspace{12\baselineskip}
+\section*{References}
+\begin{multicols}{2}
+\footnotesize
+\setlength{\bibsep}{1pt}
+\renewcommand{\bibsection}{}
+\begin{thebibliography}{99}
+\bibitem[Ajith et~al.(2024)]{ajith2024} Ajith, A., et al. (2024). LitSearch: A retrieval benchmark for scientific
+literature search. \emph{EMNLP}.
+\bibitem[Burges et~al.(2005)]{burges2005} Burges, C., et al. (2005). Learning to rank using gradient descent.
+\emph{ICML}.
+\bibitem[Cohan et~al.(2020)]{cohan2020} Cohan, A., et al. (2020). SPECTER: Document-level representation learning
+using citation-informed transformers. \emph{ACL}.
+\bibitem[Elkan and Noto(2008)]{elkan2008} Elkan, C., \& Noto, K. (2008). Learning classifiers from only positive and
+unlabeled data. \emph{KDD}.
+\bibitem[Garikaparthi et~al.(2025)]{garikaparthi2025} Garikaparthi, A., et al. (2025). MIR: Methodology inspiration
+retrieval for scientific research problems. \emph{ACL}.
+\bibitem[Holm(1979)]{holm1979} Holm, S. (1979). A simple sequentially rejective multiple test procedure.
+\emph{Scandinavian Journal of Statistics}, 6(2).
+\bibitem[Hu et~al.(2022)]{hu2022} Hu, E.~J., et al. (2022). LoRA: Low-rank adaptation of large language models.
+\emph{ICLR}.
+\bibitem[J{\"a}rvelin and Kek{\"a}l{\"a}inen(2002)]{jarvelin2002} J{\"a}rvelin, K., \& Kek{\"a}l{\"a}inen, J. (2002).
+Cumulated gain-based evaluation of IR techniques. \emph{ACM TOIS}, 20(4).
+\bibitem[Karpukhin et~al.(2020)]{karpukhin2020} Karpukhin, V., et al. (2020). Dense passage retrieval for open-domain
+question answering. \emph{EMNLP}.
+\bibitem[Kim et~al.(2026)]{kim2026} Kim, S., et al. (2026). ScholarCatalyst: A benchmark for retrieving papers that
+inspire new research. arXiv:2610.02202.
+\bibitem[Koehn(2004)]{koehn2004} Koehn, P. (2004). Statistical significance tests for machine translation
+evaluation. \emph{EMNLP}.
+\bibitem[Liu et~al.(2026)]{liu2026} Liu, Y., et al. (2026). ResearchBench: Benchmarking LLMs in scientific discovery
+via inspiration-based task decomposition. \emph{Findings of ACL}.
+\bibitem[Nogueira and Cho(2019)]{nogueira2019} Nogueira, R., \& Cho, K. (2019). Passage reranking with BERT.
+arXiv:1901.04085.
+\bibitem[Qu et~al.(2021)]{qu2021} Qu, Y., et al. (2021). RocketQA: An optimized training approach to dense passage
+retrieval for open-domain question answering. \emph{NAACL}.
+\bibitem[Robertson and Zaragoza(2009)]{robertson2009} Robertson, S., \& Zaragoza, H. (2009). The probabilistic
+relevance framework: BM25 and beyond. \emph{Foundations and Trends in IR}, 3(4).
+\bibitem[Sharon and Hope(2026)]{sharon2026} Sharon, M., \& Hope, T. (2026). RATIO: A benchmark for retrieval across
+typed ideation operations in scientific literature. arXiv:2608.27394.
+\bibitem[Su et~al.(2025)]{su2025} Su, H., et al. (2025). BRIGHT: A realistic and challenging benchmark for
+reasoning-intensive retrieval. \emph{ICLR}.
+\bibitem[Swanson(1986)]{swanson1986} Swanson, D.~R. (1986). Undiscovered public knowledge. \emph{The Library
+Quarterly}, 56(2).
+\bibitem[van~den Oord et~al.(2018)]{oord2018} van den Oord, A., Li, Y., \& Vinyals, O. (2018). Representation
+learning with contrastive predictive coding. arXiv:1807.03748.
+\bibitem[Wang et~al.(2024)]{wang2024} Wang, Q., Downey, D., Ji, H., \& Hope, T. (2024). SciMON: Scientific
+inspiration machines optimized for novelty. \emph{ACL}.
+\bibitem[Yang et~al.(2026)]{yangy2026} Yang, Y., et al. (2026). HyBIRD: Hyperbolic bridge retrieval and diagnosis for
+methodology inspiration retrieval. arXiv:2606.28336.
+\bibitem[Yang et~al.(2025)]{yangz2025} Yang, Z., et al. (2025). MOOSE-Chem: Large language models for rediscovering
+unseen chemistry scientific hypotheses. \emph{ICLR}.
+\bibitem[Zhang et~al.(2025)]{zhang2025} Zhang, Y., et al. (2025). Qwen3 Embedding: Advancing text embedding and
+reranking through foundation models. arXiv:2506.05176.
+\end{thebibliography}
+\end{multicols}
+
+\end{document}

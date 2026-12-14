@@ -9,3 +9,11 @@ __pycache__/
 .ipynb_checkpoints/
 logs/
 logs_pod/
+
+# LaTeX build files (report/report.pdf itself is committed)
+report/*.aux
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz

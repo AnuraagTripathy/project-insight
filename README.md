@@ -1,6 +1,6 @@
 # Project INSIGHT
 
-Learning to retrieve research inspiration beyond semantic similarity (CMSC673 capstone).
+Learning to retrieve research inspiration beyond semantic similarity (CMSC473 capstone).
 Uses the author labels in [ScholarCatalyst](https://huggingface.co/datasets/ScholarCatalyst/ScholarCatalyst)
 (Kim et al., 2026: 894 research questions from 207 projects, the papers their authors credited as inspirations and
 the similar-looking papers they rejected) to ask three questions:
@@ -11,7 +11,8 @@ the similar-looking papers they rejected) to ask three questions:
 
 Every number is held out: 5-fold cross-validation over projects, so no model is evaluated on a project it trained on.
 Intervals are 95% paired bootstraps over the 207 projects (`src/insight/stats.py`).
-The final report, with methods, discussion and changes to the plan, is [`REPORT.md`](REPORT.md).
+The final report, with methods, discussion and changes to the plan, is [`report/report.pdf`](report/report.pdf)
+(LaTeX source `report/report.tex`).
 
 ## Results
 
@@ -89,6 +90,7 @@ Steps marked GPU need one; everything else runs on a laptop. Splits are fixed in
 | Robustness checks (per fold, per project, split-half selection) | `uv run python scripts/robustness_checks.py` | `stats_robustness_*.csv` |
 | RQ1 inspiration types (LLM labels) | with an API key: `uv sync --group llm && uv run python scripts/label_inspiration_types.py`; without one (how the committed labels were made): `--export-batches 8`, label the batches with an external model, then `--import-replies` | `inspiration_types.csv` |
 | Analysis | execute the notebooks in order (below), e.g. `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/08_results_tables.ipynb` | `stats_*.csv`, figures |
+| Final report | `uv run python report/figures.py` (redraws its figures from `results/`), then `latexmk -pdf report.tex` in `report/` | `report/figures/*.pdf`, `report/report.pdf` |
 | Release adapters | `uv run python scripts/release_adapters.py` stages 20 repos in `outputs/release/`; add `--push --namespace <hf-user>` (needs `HF_TOKEN`; private unless `--public`) | Hugging Face Hub |
 
 Every GPU script has a CPU smoke-test form in its docstring (tiny model slice, a few questions).
@@ -107,6 +109,7 @@ Every GPU script has a CPU smoke-test form in its docstring (tiny model slice, a
 - `src/insight/diagnose.py`, `inspiration_types.py`: RQ1 rank bins, field split, inspiration-type labeling.
 - `scripts/`: one entry point per experiment (the table above); each file starts with what it writes and how to run it.
 - `configs/`: one YAML per condition, plus `data.yaml` (date filter), `folds.yaml` and `stats.yaml`.
+- `report/`: the final report (`report.tex`, `report.pdf`) and `figures.py`, which draws its figures from `results/`.
 
 ## Notebooks
 
@@ -123,11 +126,12 @@ Every GPU script has a CPU smoke-test form in its docstring (tiny model slice, a
 ## Tests
 
 `uv run pytest` runs the unit tests: one file per module (`tests/test_<module>.py`), `tests/test_scripts.py` for the
-entry points (including the A and B reproduction gate on the committed metrics), and shared helpers in
+entry points (including the A and B reproduction gate on the committed metrics), `tests/test_report_figures.py` for
+the report's figures, and shared helpers in
 `tests/conftest.py`. They use toy data and fakes; tests that need `data/` or model weights skip themselves when those
 are missing, and GitHub Actions runs the rest on every push.
 
 ## Data license
 
 ScholarCatalyst is CC BY-NC 4.0: it is downloaded by the script and never committed, and the adapters trained on
-it are released under CC BY-NC 4.0. The code is under the MIT license (`LICENSE`).
+it are available on request (CC BY-NC 4.0). The code is under the MIT license (`LICENSE`).
